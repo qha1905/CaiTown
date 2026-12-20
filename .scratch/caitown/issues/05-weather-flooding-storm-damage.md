@@ -4,9 +4,9 @@
 
 **Blocked by:** 04: Mô phỏng RCI, Tiện ích Điện/Nước & Kinh tế hàng tháng
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Thuật toán **Water Accumulation** tăng khi mưa lớn/triều cường trên vùng thấp bê tông hóa dày và giảm rõ rệt khi có **Drain**, **Embankment**, trạm bơm, hồ điều hòa hoặc công viên (có unit test).
-- [ ] Hư hại do bão nhiệt đới chỉ đặt cờ hư hại nhẹ (giảm 50% hiệu suất), cho phép sửa chữa 15–20% chi phí, và bị vô hiệu hóa hoàn toàn khi tắt công tắc bão lớn (có unit test).
-- [ ] Canvas hiển thị trực quan mưa chéo, tia chớp, gió rung cây, đường ẩm ướt và sóng nước gợn trên **Tile** bị ngập.
-- [ ] Widget Thời tiết & Dự báo ngắn hạn ở góc trên phải hiển thị đúng trạng thái hiện tại và sắp tới; nút Bật/Tắt bão lớn hoạt động trong modal Cài đặt.
+- [x] Thuật toán **Water Accumulation** tăng khi mưa lớn/triều cường trên vùng thấp bê tông hóa dày và giảm rõ rệt khi có **Drain**, **Embankment**, trạm bơm, hồ điều hòa hoặc công viên (có unit test).
+- [x] Hư hại do bão nhiệt đới chỉ đặt cờ hư hại nhẹ (giảm 50% hiệu suất), cho phép sửa chữa 15–20% chi phí, và bị vô hiệu hóa hoàn toàn khi tắt công tắc bão lớn (có unit test).
+- [x] Canvas hiển thị trực quan mưa chéo, tia chớp, gió rung cây, đường ẩm ướt và sóng nước gợn trên **Tile** bị ngập.
+- [x] Widget Thời tiết & Dự báo ngắn hạn ở góc trên phải hiển thị đúng trạng thái hiện tại và sắp tới; nút Bật/Tắt bão lớn hoạt động trong modal Cài đặt.

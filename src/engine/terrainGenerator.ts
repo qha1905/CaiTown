@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { BiomeId, Elevation, RegionState, TerrainSurface, Tile } from '../types/city';
 import { createRng, fbm2D } from './noise';
+import { createInitialWeather } from './weather';
 
 function createTile(
   x: number,
@@ -167,8 +168,18 @@ export function createRegion(
     updatedAt: now,
     budget: GAME_CONFIG.initialBudget,
     population: 0,
+    tier: 1,
+    day: 1,
     month: 1,
+    year: 2026,
+    happiness: 65,
+    rci: { residential: 60, commercial: 30, industrial: 40 },
+    lastTaxIncome: 0,
+    lastUpkeepCost: 0,
+    lastNetIncome: 0,
+    weather: createInitialWeather(biome, createRng(seed ^ 0x5f3759df)),
     tiles: generateTerrain(biome, seed, GAME_CONFIG.gridSize),
+    structures: {},
   };
 }
 
