@@ -90,7 +90,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
   onAcknowledgeUnlock,
   onSelectTool,
 }) => {
-  const [menuOpen, setMenuOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<BuildCategoryId | null>(null);
 
   useEffect(() => {
@@ -127,6 +127,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     newCountByCategory.utility +
     newCountByCategory.service +
     newCountByCategory.landmark;
+
+  const chooseTool = (tool: ToolSelection) => {
+    onSelectTool(tool);
+    setMenuOpen(false);
+  };
 
   useEffect(() => {
     if (openSignal && openSignal > 0) {
@@ -259,13 +264,25 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
         )}
       </div>
 
-      {/* Collapsible Top-Down Breadcrumb Build Menu */}
+      {/* Full-Width Top Build Menu Drawer (covers top HUD like TheoTown) */}
       {menuOpen && (
-        <div className="pointer-events-auto fixed left-18 right-4 top-20 z-20 mx-auto max-w-4xl">
-          <div className="overflow-hidden rounded-2xl border border-white/20 bg-slate-900/85 text-white shadow-2xl backdrop-blur-md">
-            {/* Breadcrumb Bar */}
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
+        <div className="pointer-events-auto fixed inset-x-0 top-0 z-40 border-b border-white/15 bg-slate-950/92 text-white shadow-2xl backdrop-blur-md">
+          <div className="mx-auto max-w-6xl">
+            {/* Header & Breadcrumb Bar */}
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedCategory !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory(null)}
+                    className="flex cursor-pointer items-center gap-1 rounded-xl border border-amber-300/70 bg-amber-400 px-3 py-1 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-300"
+                    title="Quay lại tất cả danh mục"
+                  >
+                    <span>←</span>
+                    <span>Quay lại</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setSelectedCategory(null)}
@@ -302,9 +319,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                className="cursor-pointer rounded-lg px-2 py-0.5 text-xs text-white/60 transition hover:bg-white/10 hover:text-white"
+                className="flex cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white transition hover:bg-white/20"
+                title="Đóng Menu Xây dựng (Esc)"
               >
-                Thu gọn ▲
+                <span>✕</span>
+                <span>Đóng</span>
               </button>
             </div>
 
@@ -355,7 +374,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
 
             {/* Traffic Items */}
             {selectedCategory === 'traffic' && (
-              <div className="flex gap-2 overflow-x-auto p-3">
+              <div className="flex max-h-[42vh] flex-wrap gap-2 overflow-y-auto p-3">
                 {ROAD_DEFINITIONS.map((road) => {
                   const locked = road.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(road.id);
@@ -381,7 +400,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       onClick={() => {
                         if (locked) return;
                         if (isNew) onAcknowledgeUnlock(road.id);
-                        onSelectTool({ kind: 'road', roadType: road.id });
+                        chooseTool({ kind: 'road', roadType: road.id });
                       }}
                       className={`relative flex w-36 shrink-0 flex-col rounded-xl border p-2.5 text-left transition ${
                         locked
@@ -450,7 +469,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onSelectTool({ kind: 'bridge', roadType: bridgeRoadType })
+                        chooseTool({ kind: 'bridge', roadType: bridgeRoadType })
                       }
                       title="Kéo qua sông/kênh để xây cầu nối hai bờ (chỉ đặt trên ô nước độ cao 0)"
                       className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
@@ -479,7 +498,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                 {/* Inline Drain Upgrade */}
                 <button
                   type="button"
-                  onClick={() => onSelectTool({ kind: 'drain' })}
+                  onClick={() => chooseTool({ kind: 'drain' })}
                   className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
                     activeTool.kind === 'drain'
                       ? 'border-sky-400 bg-sky-500/25'
@@ -500,7 +519,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                 {/* Waterfront Embankment */}
                 <button
                   type="button"
-                  onClick={() => onSelectTool({ kind: 'embankment' })}
+                  onClick={() => chooseTool({ kind: 'embankment' })}
                   className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
                     activeTool.kind === 'embankment'
                       ? 'border-cyan-400 bg-cyan-500/25'
@@ -522,7 +541,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
 
             {/* Zone Items */}
             {selectedCategory === 'zone' && (
-              <div className="flex gap-2 overflow-x-auto p-3">
+              <div className="flex max-h-[42vh] flex-wrap gap-2 overflow-y-auto p-3">
                 {ZONE_DEFINITIONS.map((zone) => {
                   const selected =
                     activeTool.kind === 'zone' && activeTool.zoneType === zone.id;
@@ -531,7 +550,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     <button
                       key={zone.id}
                       type="button"
-                      onClick={() => onSelectTool({ kind: 'zone', zoneType: zone.id })}
+                      onClick={() => chooseTool({ kind: 'zone', zoneType: zone.id })}
                       className={`relative flex w-48 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
                         isTutTarget
                           ? 'border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
@@ -571,12 +590,12 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
             {(selectedCategory === 'utility' ||
               selectedCategory === 'service' ||
               selectedCategory === 'landmark') && (
-              <div className="flex gap-2 overflow-x-auto p-3">
+              <div className="flex max-h-[42vh] flex-wrap gap-2 overflow-y-auto p-3">
                 {selectedCategory === 'utility' && (
                   <>
                     <button
                       type="button"
-                      onClick={() => onSelectTool({ kind: 'power_line' })}
+                      onClick={() => chooseTool({ kind: 'power_line' })}
                       title="Kéo dây điện trên không từ trạm điện ra khu dân cư xa (tự hiện vùng phủ điện)"
                       className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
                         activeTool.kind === 'power_line'
@@ -595,7 +614,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => onSelectTool({ kind: 'water_pipe' })}
+                      onClick={() => chooseTool({ kind: 'water_pipe' })}
                       title="Đặt ống nước ngầm dưới đất/đường để dẫn nước từ Tháp nước ra xa (ẩn nhà & hiện vùng phủ nước)"
                       className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
                         activeTool.kind === 'water_pipe'
@@ -638,7 +657,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       onClick={() => {
                         if (locked) return;
                         if (isNew) onAcknowledgeUnlock(st.id);
-                        onSelectTool({ kind: 'structure', defId: st.id });
+                        chooseTool({ kind: 'structure', defId: st.id });
                       }}
                       className={`relative flex w-40 shrink-0 flex-col items-start rounded-xl border p-2 text-left transition ${
                         locked
