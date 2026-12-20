@@ -219,10 +219,11 @@ function drawRoadTile(
   const asphaltW = Math.max(3, 16 * laneScale * zoom);
   const center = { x: cx, y: deckCy };
 
-  // Extend each arm slightly past the tile edge midpoint so adjacent tiles weld seamlessly without gaps.
+  // Extend each arm well past the tile edge midpoint so clipping to the tile diamond
+  // produces a flush, pixel-perfect isometric seam with adjacent road tiles.
   const extConnections = connections.map((pt) => ({
-    x: cx + (pt.x - cx) * 1.04,
-    y: deckCy + (pt.y - deckCy) * 1.04,
+    x: cx + (pt.x - cx) * 1.35,
+    y: deckCy + (pt.y - deckCy) * 1.35,
   }));
 
   const drawRoadPass = (width: number, style: string) => {
@@ -248,6 +249,9 @@ function drawRoadTile(
   };
 
   ctx.save();
+  // Clip strictly to this tile's isometric diamond so neighbor shoulders never notch across asphalt
+  drawDiamondPath(ctx, cx, deckCy, hw + 0.6, hh + 0.6);
+  ctx.clip();
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
 
