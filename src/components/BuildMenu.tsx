@@ -92,6 +92,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<BuildCategoryId | null>(null);
+  const [trafficGroup, setTrafficGroup] = useState<'roads' | 'transit' | null>(null);
 
   useEffect(() => {
     onMenuStateChange?.(menuOpen, selectedCategory);
@@ -174,6 +175,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
       if (e.key === 'Escape') {
         if (activeTool.kind !== 'none') {
           onSelectTool({ kind: 'none' });
+        } else if (selectedCategory === 'traffic' && trafficGroup !== null) {
+          setTrafficGroup(null);
         } else if (selectedCategory !== null) {
           setSelectedCategory(null);
         } else if (menuOpen) {
@@ -183,7 +186,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTool.kind, menuOpen, onSelectTool, selectedCategory]);
+  }, [activeTool.kind, menuOpen, onSelectTool, selectedCategory, trafficGroup]);
 
   const handleToggleBuildMenu = () => {
     setMenuOpen((prev) => !prev);
@@ -274,9 +277,16 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                 {selectedCategory !== null && (
                   <button
                     type="button"
-                    onClick={() => setSelectedCategory(null)}
+                    onClick={() => {
+                      if (selectedCategory === 'traffic' && trafficGroup !== null) {
+                        setTrafficGroup(null);
+                      } else {
+                        setTrafficGroup(null);
+                        setSelectedCategory(null);
+                      }
+                    }}
                     className="flex cursor-pointer items-center gap-1 rounded-xl border border-amber-300/70 bg-amber-400 px-3 py-1 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-300"
-                    title="Quay lại tất cả danh mục"
+                    title="Quay lại"
                   >
                     <span>←</span>
                     <span>Quay lại</span>
@@ -285,7 +295,10 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setSelectedCategory(null)}
+                  onClick={() => {
+                    setTrafficGroup(null);
+                    setSelectedCategory(null);
+                  }}
                   className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
                     selectedCategory === null
                       ? 'bg-amber-400/20 text-amber-300'
@@ -299,11 +312,22 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     <span className="text-white/35">›</span>
                     <button
                       type="button"
-                      onClick={() => onSelectTool({ kind: 'none' })}
+                      onClick={() => {
+                        setTrafficGroup(null);
+                        onSelectTool({ kind: 'none' });
+                      }}
                       className="cursor-pointer rounded-md px-2 py-0.5 font-semibold text-amber-300 hover:bg-white/10"
                     >
                       {activeCategoryDef.name}
                     </button>
+                  </>
+                )}
+                {selectedCategory === 'traffic' && trafficGroup !== null && (
+                  <>
+                    <span className="text-white/35">›</span>
+                    <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-200">
+                      {trafficGroup === 'roads' ? 'Đường xá' : 'Xe buýt & Ga tàu'}
+                    </span>
                   </>
                 )}
                 {activeItemName && (
@@ -372,10 +396,153 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               </div>
             )}
 
-            {/* Traffic Items */}
+            {/* Traffic Items (grouped: Đường xá / Cầu / Cống / Đê / Xe buýt & Ga tàu) */}
             {selectedCategory === 'traffic' && (
               <div className="flex max-h-[42vh] flex-wrap gap-2 overflow-y-auto p-3">
-                {ROAD_DEFINITIONS.map((road) => {
+                {trafficGroup === null && (() => {
+                  const newRoadCount = ROAD_DEFINITIONS.filter(
+                    (r) => r.unlockTier <= cityTier && newUnlockSet.has(r.id),
+                  ).length;
+                  const newTransitCount = getStructuresByCategory('traffic').filter(
+                    (s) => s.unlockTier <= cityTier && newUnlockSet.has(s.id),
+                  ).length;
+                  const bridgeRoadType = cityTier >= 2 ? 'asphalt' : 'concrete';
+                  const bridgeDef = getRoadDefinition(bridgeRoadType);
+                  const bridgeCost = Math.round(bridgeDef.cost * bridgeDef.bridgeCostMultiplier);
+                  const isRoadsTut = tutorialHighlight?.itemId === 'dirt';
+                  return (
+                    <>
+                      {/* Folder: All 6 Vietnamese Roads */}
+                      <button
+                        type="button"
+                        onClick={() => setTrafficGroup('roads')}
+                        className={`relative flex w-44 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          isRoadsTut
+                            ? 'border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
+                            : newRoadCount > 0
+                              ? 'border-amber-300/80 bg-amber-500/15 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                              : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        {isRoadsTut ? (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-bounce">
+                            CHỌN ▼
+                          </span>
+                        ) : newRoadCount > 0 && (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                            MỚI ({newRoadCount})
+                          </span>
+                        )}
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-white/10 bg-slate-950/40 text-lg">
+                          🛣️
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">Đường xá</span>
+                        <span className="mt-0.5 text-[10px] text-sky-100/70">
+                          6 loại: đất đỏ, bê tông, nhựa, đại lộ, quốc lộ, cao tốc ›
+                        </span>
+                      </button>
+
+                      {/* Direct tool: River Bridge */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          chooseTool({ kind: 'bridge', roadType: bridgeRoadType })
+                        }
+                        title="Kéo qua sông/kênh để xây cầu nối hai bờ (chỉ đặt trên ô nước độ cao 0)"
+                        className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          activeTool.kind === 'bridge'
+                            ? 'border-emerald-400 bg-emerald-500/20'
+                            : 'border-white/10 bg-white/5 hover:border-teal-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-teal-400/25 bg-teal-950/50 text-lg">
+                          🌉
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          Cầu qua sông
+                        </span>
+                        <span
+                          className={`mt-0.5 text-[11px] font-semibold ${
+                            budget >= bridgeCost ? 'text-amber-300' : 'text-red-400'
+                          }`}
+                        >
+                          {bridgeCost.toLocaleString('vi-VN')} VNĐ · trên nước
+                        </span>
+                      </button>
+
+                      {/* Direct tool: Inline Drain Upgrade */}
+                      <button
+                        type="button"
+                        onClick={() => chooseTool({ kind: 'drain' })}
+                        className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          activeTool.kind === 'drain'
+                            ? 'border-sky-400 bg-sky-500/25'
+                            : 'border-white/10 bg-white/5 hover:border-sky-300/50 hover:bg-white/10'
+                        }`}
+                      >
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/50 text-lg">
+                          🚰
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          {DRAIN_UPGRADE.name}
+                        </span>
+                        <span className="mt-0.5 text-[11px] font-semibold text-sky-300">
+                          {DRAIN_UPGRADE.costPerLevel} VNĐ/cấp · trên Đường
+                        </span>
+                      </button>
+
+                      {/* Direct tool: Waterfront Embankment */}
+                      <button
+                        type="button"
+                        onClick={() => chooseTool({ kind: 'embankment' })}
+                        className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          activeTool.kind === 'embankment'
+                            ? 'border-cyan-400 bg-cyan-500/25'
+                            : 'border-white/10 bg-white/5 hover:border-cyan-300/50 hover:bg-white/10'
+                        }`}
+                      >
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-slate-400/30 bg-slate-800/70 text-lg">
+                          🧱
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          {EMBANKMENT_DEF.name}
+                        </span>
+                        <span className="mt-0.5 text-[11px] font-semibold text-amber-300">
+                          {EMBANKMENT_DEF.cost} VNĐ · ven nước
+                        </span>
+                      </button>
+
+                      {/* Folder: Public Transit & Aviation */}
+                      <button
+                        type="button"
+                        onClick={() => setTrafficGroup('transit')}
+                        className={`relative flex w-44 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          newTransitCount > 0
+                            ? 'border-amber-300/80 bg-amber-500/15 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                            : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        {newTransitCount > 0 && (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                            MỚI ({newTransitCount})
+                          </span>
+                        )}
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/40 text-lg">
+                          🚌
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          Xe buýt & Ga tàu
+                        </span>
+                        <span className="mt-0.5 text-[10px] text-sky-100/70">
+                          5 công trình: xe buýt, bến xe, ga tàu, Metro, sân bay ›
+                        </span>
+                      </button>
+                    </>
+                  );
+                })()}
+
+                {/* Expanded: 6 Road Types */}
+                {trafficGroup === 'roads' && ROAD_DEFINITIONS.map((road) => {
                   const locked = road.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(road.id);
                   const isTutTarget = !locked && tutorialHighlight?.itemId === road.id;
@@ -458,87 +625,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                   );
                 })}
 
-                {/* Explicit River Bridge Tool (uses best unlocked basic road type) */}
-                {(() => {
-                  const bridgeRoadType = cityTier >= 2 ? 'asphalt' : 'concrete';
-                  const bridgeDef = getRoadDefinition(bridgeRoadType);
-                  const bridgeCost = Math.round(bridgeDef.cost * bridgeDef.bridgeCostMultiplier);
-                  const selected = activeTool.kind === 'bridge';
-                  const affordable = budget >= bridgeCost;
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        chooseTool({ kind: 'bridge', roadType: bridgeRoadType })
-                      }
-                      title="Kéo qua sông/kênh để xây cầu nối hai bờ (chỉ đặt trên ô nước độ cao 0)"
-                      className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
-                        selected
-                          ? 'border-emerald-400 bg-emerald-500/20'
-                          : 'border-white/10 bg-white/5 hover:border-teal-300/60 hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-teal-400/25 bg-teal-950/50 text-xs font-bold text-teal-200">
-                        🌉 Cầu bê tông
-                      </div>
-                      <span className="truncate text-xs font-bold text-white">
-                        Cầu qua sông
-                      </span>
-                      <span
-                        className={`mt-0.5 text-[11px] font-semibold ${
-                          affordable ? 'text-amber-300' : 'text-red-400'
-                        }`}
-                      >
-                        {bridgeCost.toLocaleString('vi-VN')} VNĐ · trên nước
-                      </span>
-                    </button>
-                  );
-                })()}
-
-                {/* Inline Drain Upgrade */}
-                <button
-                  type="button"
-                  onClick={() => chooseTool({ kind: 'drain' })}
-                  className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
-                    activeTool.kind === 'drain'
-                      ? 'border-sky-400 bg-sky-500/25'
-                      : 'border-white/10 bg-white/5 hover:border-sky-300/50 hover:bg-white/10'
-                  }`}
-                >
-                  <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/50 text-sm font-bold text-sky-300">
-                    Cống ngầm (C1–C3)
-                  </div>
-                  <span className="truncate text-xs font-bold text-white">
-                    {DRAIN_UPGRADE.name}
-                  </span>
-                  <span className="mt-0.5 text-[11px] font-semibold text-sky-300">
-                    {DRAIN_UPGRADE.costPerLevel} VNĐ/cấp · trên Đường
-                  </span>
-                </button>
-
-                {/* Waterfront Embankment */}
-                <button
-                  type="button"
-                  onClick={() => chooseTool({ kind: 'embankment' })}
-                  className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
-                    activeTool.kind === 'embankment'
-                      ? 'border-cyan-400 bg-cyan-500/25'
-                      : 'border-white/10 bg-white/5 hover:border-cyan-300/50 hover:bg-white/10'
-                  }`}
-                >
-                  <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-slate-400/30 bg-slate-800/70 text-xs font-bold text-slate-200">
-                    Kè đá bờ sông
-                  </div>
-                  <span className="truncate text-xs font-bold text-white">
-                    {EMBANKMENT_DEF.name}
-                  </span>
-                  <span className="mt-0.5 text-[11px] font-semibold text-amber-300">
-                    {EMBANKMENT_DEF.cost} VNĐ · ven nước
-                  </span>
-                </button>
-
-                {/* Vietnamese Public Transit & Aviation Structures */}
-                {getStructuresByCategory('traffic').map((st) => {
+                {/* Expanded: Vietnamese Public Transit & Aviation Structures */}
+                {trafficGroup === 'transit' && getStructuresByCategory('traffic').map((st) => {
                   const locked = st.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(st.id);
                   const reqText = locked ? getUnlockRequirementText(st.unlockTier) : '';
