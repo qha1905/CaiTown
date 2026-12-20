@@ -1,7 +1,9 @@
 import React, { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import { GAME_CONFIG } from '../config/gameConfig';
 import {
+  getDragSelectionTiles,
   getMoveStructurePreview,
+  getMultiTilePlacementPreview,
   getPlacementPreview,
   getQuickEditTarget,
   type QuickEditTarget,
@@ -109,9 +111,14 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       lastX: 0,
       lastY: 0,
     });
-    const paintDragRef = useRef<{ active: boolean; lastKey: string | null }>({
+    const paintDragRef = useRef<{
+      active: boolean;
+      start: { x: number; y: number } | null;
+      end: { x: number; y: number } | null;
+    }>({
       active: false,
-      lastKey: null,
+      start: null,
+      end: null,
     });
     const longPressRef = useRef<LongPressState | null>(null);
     const longPressTimerRef = useRef<number | null>(null);
@@ -316,7 +323,15 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
           movingQuickEditRef.current ??
           (lp && lp.activated && lp.target.canMove ? lp.target : null);
 
-        let preview = getPlacementPreview(regionRef.current, toolRef.current, hovered);
+        const paintDrag = paintDragRef.current;
+        let preview =
+          paintDrag.active && paintDrag.start && paintDrag.end
+            ? getMultiTilePlacementPreview(
+                regionRef.current,
+                toolRef.current,
+                getDragSelectionTiles(toolRef.current, paintDrag.start, paintDrag.end),
+              )
+            : getPlacementPreview(regionRef.current, toolRef.current, hovered);
         let liftedStructureAnchor: { x: number; y: number } | null = null;
         let ghostStructure: {
           defId: string;
@@ -487,6 +502,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
     const canDragTool = (tool: ToolSelection): boolean =>
       tool.kind === 'bulldoze' ||
       tool.kind === 'road' ||
+      tool.kind === 'bridge' ||
       tool.kind === 'zone' ||
       tool.kind === 'embankment' ||
       tool.kind === 'drain';
@@ -570,10 +586,15 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
         e.preventDefault();
         const tile = updateHoverFromPointer(e.clientX, e.clientY);
         if (tile) {
-          onApplyToolRef.current(tile.x, tile.y, false);
           if (canDragTool(toolRef.current)) {
-            paintDragRef.current = { active: true, lastKey: `${tile.x},${tile.y}` };
+            paintDragRef.current = {
+              active: true,
+              start: { x: tile.x, y: tile.y },
+              end: { x: tile.x, y: tile.y },
+            };
             e.currentTarget.setPointerCapture(e.pointerId);
+          } else {
+            onApplyToolRef.current(tile.x, tile.y, false);
           }
         }
       }
@@ -622,11 +643,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       }
       const tile = updateHoverFromPointer(e.clientX, e.clientY);
       if (paintDragRef.current.active && tile && canDragTool(toolRef.current)) {
-        const key = `${tile.x},${tile.y}`;
-        if (key !== paintDragRef.current.lastKey) {
-          paintDragRef.current.lastKey = key;
-          onApplyToolRef.current(tile.x, tile.y, true);
-        }
+        paintDragRef.current.end = { x: tile.x, y: tile.y };
       }
     };
 
@@ -671,9 +688,16 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
         }
       }
       if (paintDragRef.current.active) {
-        paintDragRef.current = { active: false, lastKey: null };
+        const { start, end } = paintDragRef.current;
+        paintDragRef.current = { active: false, start: null, end: null };
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        if (start && end && canDragTool(toolRef.current)) {
+          const tiles = getDragSelectionTiles(toolRef.current, start, end);
+          tiles.forEach((coord, idx) => {
+            onApplyToolRef.current(coord.x, coord.y, idx > 0);
+          });
         }
       }
     };

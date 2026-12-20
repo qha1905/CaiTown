@@ -563,6 +563,88 @@ export function getPlacementPreview(
   }
 }
 
+/**
+ * Computes the list of tiles covered when dragging from `start` to `end`:
+ * - Line tools (road, bridge, drain, embankment): straight cardinal line on the longer axis.
+ * - Area tools (zone, bulldoze): filled 4-sided rectangle from min..max corners.
+ * - Other tools: single tile `[end]`.
+ */
+export function getDragSelectionTiles(
+  tool: ToolSelection,
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+): Array<{ x: number; y: number }> {
+  if (
+    tool.kind === 'road' ||
+    tool.kind === 'bridge' ||
+    tool.kind === 'drain' ||
+    tool.kind === 'embankment'
+  ) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const result: Array<{ x: number; y: number }> = [];
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      const step = dx >= 0 ? 1 : -1;
+      for (let x = start.x; x !== end.x + step; x += step) {
+        result.push({ x, y: start.y });
+      }
+    } else {
+      const step = dy >= 0 ? 1 : -1;
+      for (let y = start.y; y !== end.y + step; y += step) {
+        result.push({ x: start.x, y });
+      }
+    }
+    return result;
+  }
+
+  if (tool.kind === 'zone' || tool.kind === 'bulldoze') {
+    const minX = Math.min(start.x, end.x);
+    const maxX = Math.max(start.x, end.x);
+    const minY = Math.min(start.y, end.y);
+    const maxY = Math.max(start.y, end.y);
+    const result: Array<{ x: number; y: number }> = [];
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        result.push({ x, y });
+      }
+    }
+    return result;
+  }
+
+  return [end];
+}
+
+/** Computes aggregated placement preview across a dragged line or rectangle selection. */
+export function getMultiTilePlacementPreview(
+  region: RegionState,
+  tool: ToolSelection,
+  tiles: Array<{ x: number; y: number }>,
+): PlacementPreview | null {
+  if (tiles.length === 0) return null;
+  if (tiles.length === 1) {
+    return getPlacementPreview(region, tool, tiles[0]);
+  }
+  let validCount = 0;
+  let totalCost = 0;
+  let totalRefund = 0;
+  for (const coord of tiles) {
+    const single = getPlacementPreview(region, tool, coord);
+    if (!single) continue;
+    if (single.valid) {
+      validCount += 1;
+      totalCost += single.cost;
+      totalRefund += single.refund;
+    }
+  }
+  return {
+    valid: validCount > 0,
+    reason: validCount === 0 ? 'Không có ô hợp lệ trong vùng chọn' : undefined,
+    tiles,
+    cost: totalCost,
+    refund: totalRefund,
+  };
+}
+
 export type QuickEditTargetKind =
   | 'structure'
   | 'zone_building'

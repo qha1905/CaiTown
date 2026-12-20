@@ -6,6 +6,7 @@ import {
   canMoveStructure,
   canPlaceBridge,
   deleteQuickEditTarget,
+  getDragSelectionTiles,
   getMoveStructurePreview,
   getQuickEditTarget,
   moveStructure,
@@ -286,5 +287,32 @@ describe('cityActions', () => {
     expect(res.ok).toBe(true);
     expect(region.tiles[3][0].road?.type).toBe('concrete');
     expect(before - region.budget).toBe(res.cost);
+  });
+
+  it('computes straight cardinal lines for road/bridge and 4-sided rectangles for zone/bulldoze', () => {
+    // Horizontal road line even with slight vertical drift
+    const hLine = getDragSelectionTiles({ kind: 'road', roadType: 'dirt' }, { x: 2, y: 5 }, { x: 6, y: 6 });
+    expect(hLine).toEqual([
+      { x: 2, y: 5 },
+      { x: 3, y: 5 },
+      { x: 4, y: 5 },
+      { x: 5, y: 5 },
+      { x: 6, y: 5 },
+    ]);
+
+    // Vertical bridge line when |dy| > |dx|
+    const vLine = getDragSelectionTiles({ kind: 'bridge', roadType: 'concrete' }, { x: 3, y: 4 }, { x: 4, y: 1 });
+    expect(vLine).toEqual([
+      { x: 3, y: 4 },
+      { x: 3, y: 3 },
+      { x: 3, y: 2 },
+      { x: 3, y: 1 },
+    ]);
+
+    // Filled 4-sided rectangle for diagonal zone drag
+    const rect = getDragSelectionTiles({ kind: 'zone', zoneType: 'residential' }, { x: 5, y: 5 }, { x: 3, y: 4 });
+    expect(rect).toHaveLength(6); // 3 wide x 2 tall
+    expect(rect).toContainEqual({ x: 3, y: 4 });
+    expect(rect).toContainEqual({ x: 5, y: 5 });
   });
 });

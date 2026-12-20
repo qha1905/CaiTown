@@ -126,7 +126,7 @@ export const RegionSelector: React.FC = () => {
         <header className="flex flex-col items-start justify-between gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-end">
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-400/15 px-3 py-1 text-xs font-semibold tracking-wide text-amber-200">
-              <span>Bản đồ 48×48</span>
+              <span>Bản đồ 64×64</span>
               <span className="h-1 w-1 rounded-full bg-amber-300" />
               <span>Isometric 2D</span>
             </div>

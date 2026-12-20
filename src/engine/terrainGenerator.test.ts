@@ -53,7 +53,7 @@ describe('terrainGenerator', () => {
     // Mien Trung contains sandy coastline tiles and ocean on the eastern side.
     const hasSand = mienTrung.flat().some((t) => t.surface === 'sand');
     expect(hasSand).toBe(true);
-    expect(mienTrung[24][46].elevation).toBe(0);
+    expect(mienTrung[32][62].elevation).toBe(0);
   });
 
   it('initializes new Regions with 12.000 VND budget and 48x48 tiles', () => {
@@ -63,7 +63,7 @@ describe('terrainGenerator', () => {
     expect(region.budget).toBe(12000);
     expect(region.population).toBe(0);
     expect(region.month).toBe(1);
-    expect(region.tiles).toHaveLength(48);
-    expect(region.tiles[0]).toHaveLength(48);
+    expect(region.tiles).toHaveLength(64);
+    expect(region.tiles[0]).toHaveLength(64);
   });
 });

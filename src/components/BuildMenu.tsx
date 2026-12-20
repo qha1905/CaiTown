@@ -653,7 +653,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
 
       {/* Active Tool Floating Hint Chip */}
       {activeToolLabel && (
-        <div className="pointer-events-none fixed bottom-16 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-28 left-1/2 z-20 -translate-x-1/2">
           <div className="rounded-full border border-white/25 bg-slate-900/85 px-4 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
             {activeToolLabel}
             <span className="ml-2 text-white/45">· Esc để hủy</span>

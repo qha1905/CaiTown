@@ -91,8 +91,8 @@ describe('persistence', () => {
     expect(restored.id).toBe(original.id);
     expect(restored.name).toBe('Sài Gòn Mới');
     expect(restored.biome).toBe('mien_tay');
-    expect(restored.tiles.length).toBe(48);
-    expect(restored.tiles[0].length).toBe(48);
+    expect(restored.tiles.length).toBe(64);
+    expect(restored.tiles[0].length).toBe(64);
     expect(restored.budget).toBe(45600);
     expect(restored.population).toBe(320);
     expect(restored.tier).toBe(3);
@@ -123,7 +123,7 @@ describe('persistence', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.region.name).toBe('Hà Nội Cổ');
-    expect(result.region.tiles.length).toBe(48);
+    expect(result.region.tiles.length).toBe(64);
   });
 
   it('safely rejects corrupted or invalid JSON data', () => {

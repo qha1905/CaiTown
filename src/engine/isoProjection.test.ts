@@ -73,7 +73,7 @@ describe('IsoProjection', () => {
   it('clamps zoom within configured limits', () => {
     const camera: CameraState = { offsetX: 0, offsetY: 0, zoom: 1 };
     expect(zoomAtPoint(camera, 0, 0, 99).zoom).toBeLessThanOrEqual(2.5);
-    expect(zoomAtPoint(camera, 0, 0, 0.01).zoom).toBeGreaterThanOrEqual(0.4);
+    expect(zoomAtPoint(camera, 0, 0, 0.01).zoom).toBeGreaterThanOrEqual(0.35);
   });
 
   it('centers the camera cleanly on a target grid coordinate', () => {
