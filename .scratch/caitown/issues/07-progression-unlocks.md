@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Logic tiến trình 5 cấp kiểm tra đúng điều kiện kép Dân số VÀ Ngân sách, trả về chính xác danh sách công trình mở khóa ở từng cấp (có unit test).
-- [ ] Vòng tròn Cấp độ góc trên phải hiển thị phần trăm tiến trình và mở modal chi tiết khi bấm vào.
-- [ ] Công trình chưa đủ cấp trong Menu Xây dựng hiện biểu tượng ổ khóa, không cho đặt và hiện tooltip yêu cầu mở khóa.
-- [ ] Popup chúc mừng xuất hiện khi lên cấp, liệt kê đầy đủ công trình mới vừa mở khóa.
+- [x] Logic tiến trình 5 cấp kiểm tra đúng điều kiện kép Dân số VÀ Ngân sách, trả về chính xác danh sách công trình mở khóa ở từng cấp (có unit test).
+- [x] Vòng tròn Cấp độ góc trên phải hiển thị phần trăm tiến trình và mở modal chi tiết khi bấm vào.
+- [x] Công trình chưa đủ cấp trong Menu Xây dựng hiện biểu tượng ổ khóa, không cho đặt và hiện tooltip yêu cầu mở khóa.
+- [x] Popup chúc mừng xuất hiện khi lên cấp, liệt kê đầy đủ công trình mới vừa mở khóa.
