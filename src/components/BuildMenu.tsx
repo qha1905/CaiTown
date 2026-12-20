@@ -62,6 +62,10 @@ function getActiveToolLabel(tool: ToolSelection): string | null {
     }
     case 'drain':
       return `${DRAIN_UPGRADE.name} (${DRAIN_UPGRADE.costPerLevel} VNĐ/cấp · đặt lên Đường)`;
+    case 'power_line':
+      return 'Dây điện (15 VNĐ/ô · kéo thẳng hoặc bấm 2 điểm)';
+    case 'water_pipe':
+      return 'Ống nước ngầm (15 VNĐ/ô · kéo thẳng hoặc bấm 2 điểm)';
     case 'embankment':
       return `${EMBANKMENT_DEF.name} (${EMBANKMENT_DEF.cost} VNĐ · dọc bờ nước)`;
     case 'zone': {
@@ -143,6 +147,10 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
         return 'Cầu qua sông';
       case 'drain':
         return DRAIN_UPGRADE.name;
+      case 'power_line':
+        return 'Dây điện';
+      case 'water_pipe':
+        return 'Ống nước ngầm';
       case 'embankment':
         return EMBANKMENT_DEF.name;
       case 'zone':
@@ -564,6 +572,47 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               selectedCategory === 'service' ||
               selectedCategory === 'landmark') && (
               <div className="flex gap-2 overflow-x-auto p-3">
+                {selectedCategory === 'utility' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTool({ kind: 'power_line' })}
+                      title="Kéo dây điện trên không từ trạm điện ra khu dân cư xa (tự hiện vùng phủ điện)"
+                      className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                        activeTool.kind === 'power_line'
+                          ? 'border-amber-300 bg-amber-400/25 shadow-lg shadow-amber-500/15'
+                          : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="mb-1.5 flex h-12 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-950/40 text-xl">
+                        ⚡
+                      </div>
+                      <span className="truncate text-xs font-bold text-white">Dây điện</span>
+                      <span className="mt-0.5 text-[11px] font-semibold text-amber-300">
+                        15 VNĐ/ô · kéo thẳng
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onSelectTool({ kind: 'water_pipe' })}
+                      title="Đặt ống nước ngầm dưới đất/đường để dẫn nước từ Tháp nước ra xa (ẩn nhà & hiện vùng phủ nước)"
+                      className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                        activeTool.kind === 'water_pipe'
+                          ? 'border-sky-300 bg-sky-400/25 shadow-lg shadow-sky-500/15'
+                          : 'border-white/10 bg-white/5 hover:border-sky-300/60 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="mb-1.5 flex h-12 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/40 text-xl">
+                        🚰
+                      </div>
+                      <span className="truncate text-xs font-bold text-white">Ống nước ngầm</span>
+                      <span className="mt-0.5 text-[11px] font-semibold text-sky-300">
+                        15 VNĐ/ô · kéo thẳng
+                      </span>
+                    </button>
+                  </>
+                )}
                 {getStructuresByCategory(selectedCategory).map((st) => {
                   const locked = st.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(st.id);

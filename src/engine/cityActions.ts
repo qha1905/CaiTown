@@ -126,6 +126,69 @@ export function placeBridge(
   return placeRoad(region, x, y, roadType);
 }
 
+export const POWER_LINE_COST = 15;
+export const WATER_PIPE_COST = 15;
+
+export function canPlacePowerLine(
+  region: RegionState,
+  x: number,
+  y: number,
+): ActionResult {
+  if (!isInBounds(region.tiles, x, y)) {
+    return { ok: false, reason: 'Ngoài phạm vi bản đồ' };
+  }
+  const tile = region.tiles[y][x];
+  if (tile.hasPowerLine) {
+    return { ok: false, reason: 'Ô này đã có dây điện' };
+  }
+  if (region.budget < POWER_LINE_COST) {
+    return { ok: false, reason: 'Không đủ ngân sách', cost: POWER_LINE_COST };
+  }
+  return { ok: true, cost: POWER_LINE_COST };
+}
+
+export function placePowerLine(
+  region: RegionState,
+  x: number,
+  y: number,
+): ActionResult {
+  const check = canPlacePowerLine(region, x, y);
+  if (!check.ok) return check;
+  region.tiles[y][x].hasPowerLine = true;
+  region.budget -= POWER_LINE_COST;
+  return { ok: true, cost: POWER_LINE_COST };
+}
+
+export function canPlaceWaterPipe(
+  region: RegionState,
+  x: number,
+  y: number,
+): ActionResult {
+  if (!isInBounds(region.tiles, x, y)) {
+    return { ok: false, reason: 'Ngoài phạm vi bản đồ' };
+  }
+  const tile = region.tiles[y][x];
+  if (tile.hasWaterPipe) {
+    return { ok: false, reason: 'Ô này đã có ống nước ngầm' };
+  }
+  if (region.budget < WATER_PIPE_COST) {
+    return { ok: false, reason: 'Không đủ ngân sách', cost: WATER_PIPE_COST };
+  }
+  return { ok: true, cost: WATER_PIPE_COST };
+}
+
+export function placeWaterPipe(
+  region: RegionState,
+  x: number,
+  y: number,
+): ActionResult {
+  const check = canPlaceWaterPipe(region, x, y);
+  if (!check.ok) return check;
+  region.tiles[y][x].hasWaterPipe = true;
+  region.budget -= WATER_PIPE_COST;
+  return { ok: true, cost: WATER_PIPE_COST };
+}
+
 export function placeRoad(
   region: RegionState,
   x: number,
@@ -473,6 +536,10 @@ export function applyTool(
       return placeBridge(region, x, y, tool.roadType);
     case 'drain':
       return placeDrain(region, x, y);
+    case 'power_line':
+      return placePowerLine(region, x, y);
+    case 'water_pipe':
+      return placeWaterPipe(region, x, y);
     case 'embankment':
       return placeEmbankment(region, x, y);
     case 'zone':
@@ -529,6 +596,26 @@ export function getPlacementPreview(
         refund: 0,
       };
     }
+    case 'power_line': {
+      const res = canPlacePowerLine(region, hover.x, hover.y);
+      return {
+        valid: res.ok,
+        reason: res.reason,
+        tiles: [{ x: hover.x, y: hover.y }],
+        cost: res.cost ?? 0,
+        refund: 0,
+      };
+    }
+    case 'water_pipe': {
+      const res = canPlaceWaterPipe(region, hover.x, hover.y);
+      return {
+        valid: res.ok,
+        reason: res.reason,
+        tiles: [{ x: hover.x, y: hover.y }],
+        cost: res.cost ?? 0,
+        refund: 0,
+      };
+    }
     case 'embankment': {
       const res = canPlaceEmbankment(region, hover.x, hover.y);
       return {
@@ -565,7 +652,7 @@ export function getPlacementPreview(
 
 /**
  * Computes the list of tiles covered when dragging from `start` to `end`:
- * - Line tools (road, bridge, drain, embankment): straight cardinal line on the longer axis.
+ * - Line tools (road, bridge, drain, power_line, water_pipe, embankment): straight cardinal line on the longer axis.
  * - Area tools (zone, bulldoze): filled 4-sided rectangle from min..max corners.
  * - Other tools: single tile `[end]`.
  */
@@ -578,6 +665,8 @@ export function getDragSelectionTiles(
     tool.kind === 'road' ||
     tool.kind === 'bridge' ||
     tool.kind === 'drain' ||
+    tool.kind === 'power_line' ||
+    tool.kind === 'water_pipe' ||
     tool.kind === 'embankment'
   ) {
     const dx = end.x - start.x;

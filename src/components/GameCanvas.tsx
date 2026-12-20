@@ -469,10 +469,36 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
           lastLightningCycleRef.current = -1;
         }
 
+        const tool = toolRef.current;
+        const isRoadTool =
+          tool.kind === 'road' || tool.kind === 'bridge' || tool.kind === 'drain';
+        const isPowerTool =
+          tool.kind === 'power_line' ||
+          (tool.kind === 'structure' &&
+            (tool.defId === 'power_substation' || tool.defId === 'solar_plant'));
+        const isWaterTool =
+          tool.kind === 'water_pipe' ||
+          (tool.kind === 'structure' && tool.defId === 'water_tower');
+
+        const effectiveHeatmap: HeatmapMode =
+          heatmapRef.current !== 'none'
+            ? heatmapRef.current
+            : isPowerTool
+              ? 'power'
+              : isWaterTool
+                ? 'water'
+                : isRoadTool
+                  ? 'traffic'
+                  : 'none';
+        const hideBuildings = isRoadTool || isWaterTool;
+        const showWaterPipes = isWaterTool || effectiveHeatmap === 'water';
+
         renderTerrain(ctx, width, height, regionRef.current, cameraRef.current, {
           timeSec,
           hoveredTile: hovered,
-          heatmapMode: heatmapRef.current,
+          heatmapMode: effectiveHeatmap,
+          hideBuildings,
+          showWaterPipes,
           vehicles: vehiclesRef.current,
           preview,
           isBulldozePreview: !activeMove && toolRef.current.kind === 'bulldoze',
@@ -523,7 +549,9 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       tool.kind === 'bridge' ||
       tool.kind === 'zone' ||
       tool.kind === 'embankment' ||
-      tool.kind === 'drain';
+      tool.kind === 'drain' ||
+      tool.kind === 'power_line' ||
+      tool.kind === 'water_pipe';
 
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
       // Right-click (2) or middle-click (1) pans the camera (and cancels menu-move on right click).

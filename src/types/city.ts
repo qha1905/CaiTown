@@ -107,6 +107,8 @@ export type ToolSelection =
   | { kind: 'road'; roadType: RoadType }
   | { kind: 'bridge'; roadType: RoadType }
   | { kind: 'drain' }
+  | { kind: 'power_line' }
+  | { kind: 'water_pipe' }
   | { kind: 'embankment' }
   | { kind: 'zone'; zoneType: ZoneType }
   | { kind: 'structure'; defId: string };
@@ -176,6 +178,10 @@ export interface Tile {
   variant: number;
   road?: RoadData;
   embankment?: EmbankmentData;
+  /** Overhead power line pole/wire running across this tile. */
+  hasPowerLine?: boolean;
+  /** Underground water pipe running beneath this tile. */
+  hasWaterPipe?: boolean;
   zone?: ZoneType;
   /** Anchor tile coordinates owning the multi-tile Structure on this tile. */
   structureAnchor?: { x: number; y: number };

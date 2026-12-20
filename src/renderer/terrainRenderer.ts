@@ -41,6 +41,10 @@ export interface RenderOptions {
   timeSec: number;
   hoveredTile: { x: number; y: number } | null;
   heatmapMode?: HeatmapMode;
+  /** Fades/hides buildings when laying roads or underground water pipes for clarity. */
+  hideBuildings?: boolean;
+  /** Draws underground water pipes visibly beneath terrain & faded buildings. */
+  showWaterPipes?: boolean;
   vehicles?: Vehicle[];
   preview?: PlacementPreview | null;
   isBulldozePreview?: boolean;
@@ -1222,6 +1226,9 @@ export function renderTerrain(
 
   const preview = options.preview ?? null;
 
+  const hideBuildings = Boolean(options.hideBuildings);
+  const showWaterPipes = Boolean(options.showWaterPipes) || heatmapMode === 'water';
+
   for (let depth = minDepth; depth <= maxDepth; depth++) {
     const startX = Math.max(range.minX, depth - range.maxY);
     const endX = Math.min(range.maxX, depth - range.minY);
@@ -1246,6 +1253,43 @@ export function renderTerrain(
         weatherIntensity,
         heatmapMode,
       );
+
+      // Underground water pipes (visible in water_pipe tool or water coverage overlay)
+      if (showWaterPipes && tile.hasWaterPipe) {
+        const pt = gridToScreen(x, y, tile.elevation === 0 ? 0 : tile.elevation, camera);
+        const hw = (GAME_CONFIG.tileWidth / 2) * camera.zoom;
+        const hh = (GAME_CONFIG.tileHeight / 2) * camera.zoom;
+        const pipeW = Math.max(3, 6.5 * camera.zoom);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = tile.hasWater ? '#0ea5e9' : '#b45309';
+        ctx.lineWidth = pipeW;
+        ctx.beginPath();
+        const dirs = [
+          { dx: 0, dy: -1, mx: hw * 0.5, my: -hh * 0.5 },
+          { dx: 1, dy: 0, mx: hw * 0.5, my: hh * 0.5 },
+          { dx: 0, dy: 1, mx: -hw * 0.5, my: hh * 0.5 },
+          { dx: -1, dy: 0, mx: -hw * 0.5, my: -hh * 0.5 },
+        ];
+        let connected = false;
+        for (const d of dirs) {
+          if (tiles[y + d.dy]?.[x + d.dx]?.hasWaterPipe) {
+            ctx.moveTo(pt.x, pt.y);
+            ctx.lineTo(pt.x + d.mx, pt.y + d.my);
+            connected = true;
+          }
+        }
+        if (!connected) {
+          ctx.moveTo(pt.x - 1, pt.y);
+          ctx.lineTo(pt.x + 1, pt.y);
+        }
+        ctx.stroke();
+        // Pipe highlight strip
+        ctx.strokeStyle = tile.hasWater ? '#bae6fd' : '#fdba74';
+        ctx.lineWidth = Math.max(1, pipeW * 0.35);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     const vehBucket = vehiclesByDepth.get(depth);
@@ -1257,6 +1301,10 @@ export function renderTerrain(
 
     const bucket = structuresByDepth.get(depth);
     if (bucket) {
+      ctx.save();
+      if (hideBuildings) {
+        ctx.globalAlpha = 0.16;
+      }
       for (const structure of bucket) {
         const isLifted =
           options.liftedStructureAnchor != null &&
@@ -1264,6 +1312,54 @@ export function renderTerrain(
           structure.originY === options.liftedStructureAnchor.y;
         drawStructureSprite(ctx, structure, tiles, camera, { lifted: isLifted });
       }
+      ctx.restore();
+    }
+
+    // Overhead power poles & cables drawn cleanly above terrain (and clearly visible in power mode)
+    for (let x = startX; x <= endX; x++) {
+      const y = depth - x;
+      const tile = tiles[y][x];
+      if (!tile.hasPowerLine) continue;
+      const pt = gridToScreen(x, y, tile.elevation === 0 ? 0 : tile.elevation, camera);
+      const hw = (GAME_CONFIG.tileWidth / 2) * camera.zoom;
+      const hh = (GAME_CONFIG.tileHeight / 2) * camera.zoom;
+      const poleH = Math.max(10, 22 * camera.zoom);
+      ctx.save();
+      // Pole shaft
+      ctx.strokeStyle = tile.hasPower ? '#1e293b' : '#475569';
+      ctx.lineWidth = Math.max(1.2, 2.2 * camera.zoom);
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x, pt.y - poleH);
+      ctx.stroke();
+      // Crossbar
+      ctx.beginPath();
+      ctx.moveTo(pt.x - 5 * camera.zoom, pt.y - poleH + 3 * camera.zoom);
+      ctx.lineTo(pt.x + 5 * camera.zoom, pt.y - poleH + 3 * camera.zoom);
+      ctx.stroke();
+      // Glowing insulator dot if energized
+      ctx.fillStyle = tile.hasPower ? '#facc15' : '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y - poleH, Math.max(1.5, 2.2 * camera.zoom), 0, Math.PI * 2);
+      ctx.fill();
+      // Wires to adjacent power line tiles
+      ctx.strokeStyle = tile.hasPower ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 41, 59, 0.8)';
+      ctx.lineWidth = Math.max(0.8, 1.3 * camera.zoom);
+      const dirs = [
+        { dx: 0, dy: -1, mx: hw * 0.5, my: -hh * 0.5 },
+        { dx: 1, dy: 0, mx: hw * 0.5, my: hh * 0.5 },
+        { dx: 0, dy: 1, mx: -hw * 0.5, my: hh * 0.5 },
+        { dx: -1, dy: 0, mx: -hw * 0.5, my: -hh * 0.5 },
+      ];
+      for (const d of dirs) {
+        if (tiles[y + d.dy]?.[x + d.dx]?.hasPowerLine) {
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y - poleH + 2 * camera.zoom);
+          ctx.lineTo(pt.x + d.mx, pt.y + d.my - poleH + 2 * camera.zoom);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
   }
 

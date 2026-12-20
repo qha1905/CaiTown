@@ -180,6 +180,10 @@ function propagateUtilityNetwork(
   const size = tiles.length;
   const visited = new Uint8Array(size * size);
   const queue: Array<[number, number]> = [];
+  const lineField = flag === 'hasPower' ? 'hasPowerLine' : 'hasWaterPipe';
+
+  const isNetConductor = (tile: Tile): boolean =>
+    isConductor(tile) || Boolean(tile[lineField]);
 
   for (const src of sources) {
     if (src.damaged) continue;
@@ -195,7 +199,7 @@ function propagateUtilityNetwork(
       (tile) => {
         tile[flag] = true;
         const idx = tile.y * size + tile.x;
-        if (isConductor(tile) && visited[idx] === 0) {
+        if (isNetConductor(tile) && visited[idx] === 0) {
           visited[idx] = 1;
           queue.push([tile.x, tile.y]);
         }
@@ -206,13 +210,36 @@ function propagateUtilityNetwork(
   let head = 0;
   while (head < queue.length) {
     const [cx, cy] = queue[head++];
+    const cur = tiles[cy][cx];
+
+    // Water pipes supply water in a 2-tile radius; power lines radiate 1 tile around poles.
+    if (flag === 'hasWater' && cur.hasWaterPipe) {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (!isInBounds(tiles, nx, ny)) continue;
+          tiles[ny][nx].hasWater = true;
+        }
+      }
+    } else if (flag === 'hasPower' && cur.hasPowerLine) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (!isInBounds(tiles, nx, ny)) continue;
+          tiles[ny][nx].hasPower = true;
+        }
+      }
+    }
+
     for (const [dx, dy] of ORTHO_DIRS) {
       const nx = cx + dx;
       const ny = cy + dy;
       if (!isInBounds(tiles, nx, ny)) continue;
       const neighbor = tiles[ny][nx];
       const idx = ny * size + nx;
-      if (isConductor(neighbor) && visited[idx] === 0) {
+      if (isNetConductor(neighbor) && visited[idx] === 0) {
         visited[idx] = 1;
         neighbor[flag] = true;
         queue.push([nx, ny]);
