@@ -911,6 +911,218 @@ function drawSpriteContent(
       break;
     }
 
+    case 'banyan_square': {
+      // Cây đa giếng nước
+      drawGroundBase(ctx, p, w, h, '#e7e5e4', '#a8a29e');
+      // Well ring
+      const well = p(0.68, 0.65, 2);
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath();
+      ctx.ellipse(well.x, well.y, 9, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(well.x, well.y - 1.5, 6.2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Large banyan tree
+      const bt1 = p(0.36, 0.42, 0);
+      const bt2 = p(0.56, 0.34, 0);
+      drawTree(ctx, bt1.x, bt1.y, 1.35, '#15803d', '#22c55e');
+      drawTree(ctx, bt2.x, bt2.y, 0.9, '#166534', '#16a34a');
+      break;
+    }
+
+    case 'fountain_plaza': {
+      // Quảng trường đài phun nước
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      drawGroundBase(ctx, p, 1.6, 1.6, '#cbd5e1', '#64748b');
+      const center = p(1.0, 1.0, 4);
+      // Outer basin
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y + 3, 24, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y, 20, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Fountain pillar & water jet
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(center.x - 4, center.y - 16, 8, 16);
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.95)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y - 16);
+      ctx.quadraticCurveTo(center.x - 10, center.y - 24, center.x - 12, center.y - 2);
+      ctx.moveTo(center.x, center.y - 16);
+      ctx.quadraticCurveTo(center.x + 10, center.y - 24, center.x + 12, center.y - 2);
+      ctx.stroke();
+      for (const [tx, ty] of [
+        [0.25, 0.25],
+        [1.75, 0.25],
+        [0.25, 1.75],
+        [1.75, 1.75],
+      ] as const) {
+        const tp = p(tx, ty, 0);
+        drawTree(ctx, tp.x, tp.y, 0.8, '#166534', '#4ade80');
+      }
+      break;
+    }
+
+    case 'mini_football': {
+      // Sân bóng đá mini
+      drawGroundBase(ctx, p, w, h, '#16a34a', '#15803d');
+      // Field markings
+      const a = p(0.18, 0.18, 1);
+      const b = p(1.82, 0.18, 1);
+      const c = p(1.82, 1.82, 1);
+      const d = p(0.18, 1.82, 1);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineTo(c.x, c.y);
+      ctx.lineTo(d.x, d.y);
+      ctx.closePath();
+      ctx.stroke();
+      const m1 = p(1.0, 0.18, 1);
+      const m2 = p(1.0, 1.82, 1);
+      ctx.beginPath();
+      ctx.moveTo(m1.x, m1.y);
+      ctx.lineTo(m2.x, m2.y);
+      ctx.stroke();
+      const mid = p(1.0, 1.0, 1);
+      ctx.beginPath();
+      ctx.ellipse(mid.x, mid.y, 12, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Goal frames
+      drawIsoBox(ctx, p, 0.12, 0.78, 0.08, 0.44, 0, 8, '#f8fafc', '#e2e8f0', '#cbd5e1');
+      drawIsoBox(ctx, p, 1.8, 0.78, 0.08, 0.44, 0, 8, '#f8fafc', '#e2e8f0', '#cbd5e1');
+      break;
+    }
+
+    case 'stadium_vn': {
+      // Sân vận động Mỹ Đình
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      // Outer bowl walls
+      drawIsoBox(ctx, p, 0.18, 0.18, 2.64, 2.64, 0, 26, '#e2e8f0', '#cbd5e1', '#94a3b8', '#475569');
+      // Inner pitch
+      const p1 = p(0.55, 0.55, 26);
+      const p2 = p(2.45, 0.55, 26);
+      const p3 = p(2.45, 2.45, 26);
+      const p4 = p(0.55, 2.45, 26);
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // Signature white canopy strips
+      drawIsoBox(ctx, p, 0.18, 0.18, 2.64, 0.36, 26, 36, '#f8fafc', '#e2e8f0', '#cbd5e1');
+      drawIsoBox(ctx, p, 0.18, 2.46, 2.64, 0.36, 26, 36, '#f8fafc', '#e2e8f0', '#cbd5e1');
+      // Floodlight arch accent
+      const archL = p(0.22, 1.5, 36);
+      const archR = p(2.78, 1.5, 36);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(archL.x, archL.y);
+      ctx.quadraticCurveTo((archL.x + archR.x) / 2, archL.y - 38, archR.x, archR.y);
+      ctx.stroke();
+      break;
+    }
+
+    case 'ubnd_ward': {
+      // UBND Phường / Thị trấn
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      drawIsoBox(ctx, p, 0.2, 0.28, 1.6, 1.24, 0, 22, '#fef08a', '#fde68a', '#fcd34d', '#b45309');
+      drawPitchedRoof(ctx, p, 0.16, 0.24, 1.68, 1.32, 22, 12, '#dc2626', '#b91c1c', '#991b1b');
+      drawWindowGrid(ctx, p, 'left', 0.28, 1.52, 1.44, 4, 18, 4, 1, '#1e3a8a');
+      const signP = p(1.0, 1.54, 16);
+      drawSignPlaque(ctx, signP.x, signP.y, 18, 6, '#b91c1c', '#fef08a');
+      // Flagpole with Vietnamese flag
+      const poleBase = p(1.0, 1.8, 0);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(poleBase.x, poleBase.y);
+      ctx.lineTo(poleBase.x, poleBase.y - 26);
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(poleBase.x, poleBase.y - 26, 11, 7);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(poleBase.x + 4, poleBase.y - 24, 3, 3);
+      break;
+    }
+
+    case 'city_hall_vn': {
+      // Tòa thị chính Thành phố (kiến trúc Pháp cổ vàng kem)
+      drawGroundBase(ctx, p, w, h, '#e5e7eb', '#9ca3af');
+      // Main wings
+      drawIsoBox(ctx, p, 0.22, 0.52, 2.56, 1.6, 0, 30, '#fef3c7', '#fde68a', '#f59e0b', '#92400e');
+      drawPitchedRoof(ctx, p, 0.18, 0.48, 2.64, 1.68, 30, 14, '#b91c1c', '#991b1b', '#7f1d1d');
+      // Central clock tower
+      drawIsoBox(ctx, p, 1.12, 0.68, 0.76, 0.76, 30, 58, '#fef9c3', '#fde047', '#eab308', '#a16207');
+      drawPitchedRoof(ctx, p, 1.08, 0.64, 0.84, 0.84, 58, 16, '#991b1b', '#7f1d1d', '#450a0a');
+      drawWindowGrid(ctx, p, 'left', 0.34, 2.12, 2.32, 6, 26, 6, 2, '#78350f');
+      // Clock face
+      const clk = p(1.5, 1.44, 48);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(clk.x, clk.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      // Front trees
+      const ct1 = p(0.35, 2.55, 0);
+      const ct2 = p(2.65, 2.55, 0);
+      drawTree(ctx, ct1.x, ct1.y, 0.9, '#166534', '#22c55e');
+      drawTree(ctx, ct2.x, ct2.y, 0.9, '#166534', '#22c55e');
+      break;
+    }
+
+    case 'village_communal_house': {
+      // Đình làng cổ mái đao cong
+      drawGroundBase(ctx, p, w, h, '#e7e5e4', '#a8a29e');
+      // Raised stone platform
+      drawIsoBox(ctx, p, 0.22, 0.28, 1.56, 1.36, 0, 6, '#d6d3d1', '#a8a29e', '#78716c');
+      // Timber hall
+      drawIsoBox(ctx, p, 0.32, 0.42, 1.36, 1.04, 6, 18, '#78350f', '#92400e', '#713f12');
+      // Deep curved-style red-brown tiled roof
+      drawPitchedRoof(ctx, p, 0.14, 0.24, 1.72, 1.4, 18, 18, '#9a3412', '#7c2d12', '#431407');
+      // Golden roof ridge ornament
+      const r1 = p(0.28, 0.94, 36);
+      const r2 = p(1.72, 0.94, 36);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(r1.x, r1.y);
+      ctx.lineTo(r2.x, r2.y);
+      ctx.stroke();
+      const vt = p(0.22, 1.72, 0);
+      drawTree(ctx, vt.x, vt.y, 0.85, '#15803d', '#22c55e');
+      break;
+    }
+
+    case 'bamboo_hedge': {
+      // Lũy tre / Hàng rào xanh
+      drawGroundBase(ctx, p, w, h, '#bbf7d0', '#4ade80');
+      const bh1 = p(0.25, 0.3, 0);
+      const bh2 = p(0.55, 0.42, 0);
+      const bh3 = p(0.78, 0.62, 0);
+      drawTree(ctx, bh1.x, bh1.y, 0.78, '#15803d', '#4ade80');
+      drawTree(ctx, bh2.x, bh2.y, 0.92, '#166534', '#22c55e');
+      drawTree(ctx, bh3.x, bh3.y, 0.74, '#15803d', '#4ade80');
+      break;
+    }
+
     default: {
       drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
       drawIsoBox(ctx, p, 0.2, 0.2, w - 0.4, h - 0.4, 0, 24, '#f8fafc', '#cbd5e1', '#94a3b8');
@@ -928,7 +1140,11 @@ export function getStructureSprite(defId: string): CachedSprite {
   const extraTop =
     defId === 'landmark_81'
       ? 220
-      : defId === 'ben_thanh_market' || defId === 'dragon_bridge' || defId === 'university'
+      : defId === 'ben_thanh_market' ||
+          defId === 'dragon_bridge' ||
+          defId === 'university' ||
+          defId === 'stadium_vn' ||
+          defId === 'city_hall_vn'
         ? 95
         : defId === 'zone_res_3' || defId === 'zone_com_3' || defId === 'zone_ind_3'
           ? 88

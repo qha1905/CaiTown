@@ -97,6 +97,9 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     'fire' | 'education' | 'health' | 'police' | 'park' | null
   >(null);
   const [utilityGroup, setUtilityGroup] = useState<'power' | 'water' | 'waste' | null>(null);
+  const [publicGroup, setPublicGroup] = useState<
+    'park' | 'sport' | 'civic' | 'reward' | 'religion' | 'decor' | null
+  >(null);
 
   useEffect(() => {
     onMenuStateChange?.(menuOpen, selectedCategory);
@@ -185,6 +188,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
           setServiceGroup(null);
         } else if (selectedCategory === 'utility' && utilityGroup !== null) {
           setUtilityGroup(null);
+        } else if (selectedCategory === 'landmark' && publicGroup !== null) {
+          setPublicGroup(null);
         } else if (selectedCategory !== null) {
           setSelectedCategory(null);
         } else if (menuOpen) {
@@ -202,6 +207,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     trafficGroup,
     serviceGroup,
     utilityGroup,
+    publicGroup,
   ]);
 
   const handleToggleBuildMenu = () => {
@@ -300,10 +306,13 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                         setServiceGroup(null);
                       } else if (selectedCategory === 'utility' && utilityGroup !== null) {
                         setUtilityGroup(null);
+                      } else if (selectedCategory === 'landmark' && publicGroup !== null) {
+                        setPublicGroup(null);
                       } else {
                         setTrafficGroup(null);
                         setServiceGroup(null);
                         setUtilityGroup(null);
+                        setPublicGroup(null);
                         setSelectedCategory(null);
                       }
                     }}
@@ -321,6 +330,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     setTrafficGroup(null);
                     setServiceGroup(null);
                     setUtilityGroup(null);
+                    setPublicGroup(null);
                     setSelectedCategory(null);
                   }}
                   className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
@@ -340,6 +350,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                         setTrafficGroup(null);
                         setServiceGroup(null);
                         setUtilityGroup(null);
+                        setPublicGroup(null);
                         onSelectTool({ kind: 'none' });
                       }}
                       className="cursor-pointer rounded-md px-2 py-0.5 font-semibold text-amber-300 hover:bg-white/10"
@@ -381,6 +392,24 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                         : utilityGroup === 'water'
                           ? 'Nước & Chống ngập'
                           : 'Xử lý chất thải'}
+                    </span>
+                  </>
+                )}
+                {selectedCategory === 'landmark' && publicGroup !== null && (
+                  <>
+                    <span className="text-white/35">›</span>
+                    <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-200">
+                      {publicGroup === 'park'
+                        ? 'Công viên'
+                        : publicGroup === 'sport'
+                          ? 'Thể thao'
+                          : publicGroup === 'civic'
+                            ? 'Quản lý'
+                            : publicGroup === 'reward'
+                              ? 'Địa danh & Phần thưởng'
+                              : publicGroup === 'religion'
+                                ? 'Tôn giáo'
+                                : 'Trang trí & Hàng rào'}
                     </span>
                   </>
                 )}
@@ -1011,8 +1040,99 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     );
                   });
                 })()}
+                {selectedCategory === 'landmark' && publicGroup === null && (() => {
+                  const publicDefs = getStructuresByCategory('landmark');
+                  const groups: Array<{
+                    id: 'park' | 'sport' | 'civic' | 'reward' | 'religion' | 'decor';
+                    icon: string;
+                    label: string;
+                    desc: string;
+                    match: (id: string) => boolean;
+                  }> = [
+                    {
+                      id: 'park',
+                      icon: '🌳',
+                      label: 'Công viên',
+                      desc: 'Cây đa giếng nước & Quảng trường đài phun nước',
+                      match: (id) => id === 'banyan_square' || id === 'fountain_plaza',
+                    },
+                    {
+                      id: 'sport',
+                      icon: '⚽',
+                      label: 'Thể thao',
+                      desc: 'Sân bóng đá mini & Sân vận động Mỹ Đình',
+                      match: (id) => id === 'mini_football' || id === 'stadium_vn',
+                    },
+                    {
+                      id: 'civic',
+                      icon: '🏛️',
+                      label: 'Quản lý',
+                      desc: 'UBND Phường & Tòa thị chính Thành phố',
+                      match: (id) => id === 'ubnd_ward' || id === 'city_hall_vn',
+                    },
+                    {
+                      id: 'reward',
+                      icon: '🏆',
+                      label: 'Địa danh & Phần thưởng',
+                      desc: 'Chợ Bến Thành, Cầu Rồng & Tháp Landmark 81',
+                      match: (id) =>
+                        id === 'ben_thanh_market' ||
+                        id === 'dragon_bridge' ||
+                        id === 'landmark_81',
+                    },
+                    {
+                      id: 'religion',
+                      icon: '🛕',
+                      label: 'Tôn giáo',
+                      desc: 'Chùa Một Cột & Đình làng cổ truyền',
+                      match: (id) =>
+                        id === 'one_pillar_pagoda' || id === 'village_communal_house',
+                    },
+                    {
+                      id: 'decor',
+                      icon: '🌲',
+                      label: 'Trang trí & Hàng rào',
+                      desc: 'Lũy tre xanh & hàng rào cảnh quan',
+                      match: (id) => id === 'bamboo_hedge',
+                    },
+                  ];
+                  return groups.map((grp) => {
+                    const items = publicDefs.filter((s) => grp.match(s.id));
+                    const newCount = items.filter(
+                      (s) => s.unlockTier <= cityTier && newUnlockSet.has(s.id),
+                    ).length;
+                    return (
+                      <button
+                        key={grp.id}
+                        type="button"
+                        onClick={() => setPublicGroup(grp.id)}
+                        className={`relative flex w-44 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          newCount > 0
+                            ? 'border-amber-300/80 bg-amber-500/15 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                            : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        {newCount > 0 && (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                            MỚI ({newCount})
+                          </span>
+                        )}
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-white/10 bg-slate-950/40 text-xl">
+                          {grp.icon}
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          {grp.label}
+                        </span>
+                        <span className="mt-0.5 text-[10px] text-sky-100/70">
+                          {items.length} công trình · {grp.desc}
+                        </span>
+                      </button>
+                    );
+                  });
+                })()}
                 {(selectedCategory !== 'service' || serviceGroup !== null) &&
                   (selectedCategory !== 'utility' || utilityGroup !== null) &&
+                  (selectedCategory !== 'landmark' || publicGroup !== null) &&
                   getStructuresByCategory(selectedCategory)
                     .filter((st) => {
                       if (selectedCategory === 'utility' && utilityGroup) {
@@ -1025,6 +1145,26 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                             st.id.includes('lake')
                           );
                         return st.id.includes('waste');
+                      }
+                      if (selectedCategory === 'landmark' && publicGroup) {
+                        if (publicGroup === 'park')
+                          return st.id === 'banyan_square' || st.id === 'fountain_plaza';
+                        if (publicGroup === 'sport')
+                          return st.id === 'mini_football' || st.id === 'stadium_vn';
+                        if (publicGroup === 'civic')
+                          return st.id === 'ubnd_ward' || st.id === 'city_hall_vn';
+                        if (publicGroup === 'reward')
+                          return (
+                            st.id === 'ben_thanh_market' ||
+                            st.id === 'dragon_bridge' ||
+                            st.id === 'landmark_81'
+                          );
+                        if (publicGroup === 'religion')
+                          return (
+                            st.id === 'one_pillar_pagoda' ||
+                            st.id === 'village_communal_house'
+                          );
+                        return st.id === 'bamboo_hedge';
                       }
                       if (selectedCategory !== 'service' || !serviceGroup) return true;
                       if (serviceGroup === 'fire') return st.id.includes('fire');

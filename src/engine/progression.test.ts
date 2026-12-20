@@ -68,6 +68,8 @@ describe('progression system (5 tiers dual condition)', () => {
       'expressway',
       'university',
       'dragon_bridge',
+      'stadium_vn',
+      'city_hall_vn',
       'metro_station',
     ]);
 
