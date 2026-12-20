@@ -120,6 +120,8 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       start: null,
       end: null,
     });
+    /** Pending first corner for 2-click line (road/bridge) or rectangle (zone/bulldoze) selection. */
+    const anchorRef = useRef<{ x: number; y: number } | null>(null);
     const longPressRef = useRef<LongPressState | null>(null);
     const longPressTimerRef = useRef<number | null>(null);
 
@@ -216,9 +218,15 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       centerOnMap();
       vehiclesRef.current = [];
       hoveredRef.current = null;
+      anchorRef.current = null;
       onHoverTileChange(null);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [region.id]);
+
+    // Clear pending 2-click anchor when switching tools.
+    useEffect(() => {
+      anchorRef.current = null;
+    }, [activeTool.kind]);
 
     useEffect(() => {
       const container = containerRef.current;
@@ -263,6 +271,9 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       // Keyboard WASD / Arrow panning + Escape to cancel Quick Edit
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
+          if (anchorRef.current) {
+            anchorRef.current = null;
+          }
           if (longPressRef.current || selectedQuickEditRef.current || movingQuickEditRef.current) {
             clearLongPress();
             onCancelQuickEditRef.current();
@@ -324,6 +335,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
           (lp && lp.activated && lp.target.canMove ? lp.target : null);
 
         const paintDrag = paintDragRef.current;
+        const anchor = anchorRef.current;
         let preview =
           paintDrag.active && paintDrag.start && paintDrag.end
             ? getMultiTilePlacementPreview(
@@ -331,7 +343,13 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
                 toolRef.current,
                 getDragSelectionTiles(toolRef.current, paintDrag.start, paintDrag.end),
               )
-            : getPlacementPreview(regionRef.current, toolRef.current, hovered);
+            : anchor && hovered && canDragTool(toolRef.current)
+              ? getMultiTilePlacementPreview(
+                  regionRef.current,
+                  toolRef.current,
+                  getDragSelectionTiles(toolRef.current, anchor, hovered),
+                )
+              : getPlacementPreview(regionRef.current, toolRef.current, hovered);
         let liftedStructureAnchor: { x: number; y: number } | null = null;
         let ghostStructure: {
           defId: string;
@@ -587,12 +605,20 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
         const tile = updateHoverFromPointer(e.clientX, e.clientY);
         if (tile) {
           if (canDragTool(toolRef.current)) {
-            paintDragRef.current = {
-              active: true,
-              start: { x: tile.x, y: tile.y },
-              end: { x: tile.x, y: tile.y },
-            };
-            e.currentTarget.setPointerCapture(e.pointerId);
+            if (anchorRef.current) {
+              const tiles = getDragSelectionTiles(toolRef.current, anchorRef.current, tile);
+              anchorRef.current = null;
+              tiles.forEach((coord, idx) => {
+                onApplyToolRef.current(coord.x, coord.y, idx > 0);
+              });
+            } else {
+              paintDragRef.current = {
+                active: true,
+                start: { x: tile.x, y: tile.y },
+                end: { x: tile.x, y: tile.y },
+              };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
           } else {
             onApplyToolRef.current(tile.x, tile.y, false);
           }
@@ -694,10 +720,16 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
         if (start && end && canDragTool(toolRef.current)) {
-          const tiles = getDragSelectionTiles(toolRef.current, start, end);
-          tiles.forEach((coord, idx) => {
-            onApplyToolRef.current(coord.x, coord.y, idx > 0);
-          });
+          if (start.x === end.x && start.y === end.y) {
+            // First click: set anchor so moving to a 2nd tile previews & clicking commits the full line/rectangle.
+            anchorRef.current = { x: start.x, y: start.y };
+          } else {
+            anchorRef.current = null;
+            const tiles = getDragSelectionTiles(toolRef.current, start, end);
+            tiles.forEach((coord, idx) => {
+              onApplyToolRef.current(coord.x, coord.y, idx > 0);
+            });
+          }
         }
       }
     };
