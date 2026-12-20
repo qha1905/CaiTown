@@ -494,7 +494,29 @@ export const STRUCTURE_DEFINITIONS: StructureDefinition[] = [
     serviceRadius: 2,
   },
 
-  // Hạ tầng giao thông công cộng Việt Nam
+  // Hạ tầng giao thông công cộng & điều tiết Việt Nam
+  {
+    id: 'traffic_light',
+    name: 'Trụ đèn tín hiệu',
+    category: 'traffic',
+    width: 1,
+    height: 1,
+    cost: 250,
+    description: 'Đèn xanh/vàng/đỏ điều tiết xe qua nút giao, giảm kẹt xe bán kính 3 ô.',
+    unlockTier: 1,
+    serviceRadius: 3,
+  },
+  {
+    id: 'roundabout_vn',
+    name: 'Vòng xoay bùng binh',
+    category: 'traffic',
+    width: 2,
+    height: 2,
+    cost: 1200,
+    description: 'Vòng xoay tiểu cảnh hoa giữa ngã tư, giải tỏa ùn tắc bán kính 6 ô.',
+    unlockTier: 2,
+    serviceRadius: 6,
+  },
   {
     id: 'bus_stop',
     name: 'Trạm xe buýt',

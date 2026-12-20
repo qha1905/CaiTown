@@ -1298,6 +1298,81 @@ function drawSpriteContent(
       break;
     }
 
+    case 'traffic_light': {
+      // Trụ đèn tín hiệu giao thông
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      // Zebra stripe hints
+      ctx.fillStyle = '#f8fafc';
+      for (let i = 0; i < 3; i++) {
+        const zp = p(0.22 + i * 0.22, 0.72, 1);
+        ctx.fillRect(zp.x - 2.5, zp.y - 1.2, 5, 2.4);
+      }
+      // Pole & cantilever arm
+      const base = p(0.5, 0.45, 0);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(base.x, base.y - 36);
+      ctx.lineTo(base.x + 12, base.y - 34);
+      ctx.stroke();
+      // Signal housing
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(base.x - 3.8, base.y - 46, 7.6, 17);
+      // Red / Yellow / Green lamps
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(base.x, base.y - 42, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(base.x, base.y - 37.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(base.x, base.y - 33, 2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'roundabout_vn': {
+      // Vòng xoay bùng binh tiểu cảnh hoa
+      drawGroundBase(ctx, p, w, h, '#94a3b8', '#64748b');
+      const mid = p(1.0, 1.0, 1);
+      // Circular asphalt road loop
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.ellipse(mid.x, mid.y, 44, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle lane marking ring
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(mid.x, mid.y, 33, 16.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Curb ring
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.ellipse(mid.x, mid.y, 21, 10.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Green center island
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.ellipse(mid.x, mid.y - 1.5, 17, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Center flower monument
+      drawIsoBox(ctx, p, 0.86, 0.86, 0.28, 0.28, 1, 10, '#f8fafc', '#cbd5e1', '#94a3b8');
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(mid.x, mid.y - 13, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      const rt = p(0.75, 0.9, 1);
+      drawTree(ctx, rt.x, rt.y, 0.55, '#15803d', '#4ade80');
+      break;
+    }
+
     default: {
       drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
       drawIsoBox(ctx, p, 0.2, 0.2, w - 0.4, h - 0.4, 0, 24, '#f8fafc', '#cbd5e1', '#94a3b8');

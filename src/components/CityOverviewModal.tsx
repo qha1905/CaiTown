@@ -430,48 +430,50 @@ export const CityOverviewModal: React.FC<CityOverviewModalProps> = ({
                 </div>
               </div>
 
-              <div className="relative rounded-2xl border border-white/10 bg-slate-950/60 p-4">
-                {/* Zero baseline */}
-                <div className="pointer-events-none absolute left-4 right-4 top-1/2 h-px bg-white/35" />
-                <div className="grid grid-cols-9 gap-1.5">
-                  {demandColumns.map((col, idx) => {
-                    const clamped = Math.max(-100, Math.min(100, col.value));
-                    const heightPct = Math.abs(clamped);
-                    const isPositive = clamped >= 0;
-                    return (
-                      <div key={idx} className="flex flex-col items-center">
-                        <div className="flex h-24 w-full flex-col justify-end">
-                          {isPositive && (
-                            <div
-                              className="mx-auto w-full max-w-8 rounded-t-md transition-all"
-                              style={{
-                                height: `${Math.max(4, heightPct)}%`,
-                                backgroundColor: col.color,
-                              }}
-                              title={`${col.label} ${col.tierLabel}: ${clamped > 0 ? '+' : ''}${clamped}`}
-                            />
-                          )}
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
+                <div className="relative">
+                  {/* Zero baseline aligned strictly between upper (+0..100) and lower (-100..0) halves */}
+                  <div className="pointer-events-none absolute inset-x-0 top-24 z-10 h-px bg-white/45" />
+                  <div className="grid grid-cols-9 gap-1.5">
+                    {demandColumns.map((col, idx) => {
+                      const clamped = Math.max(-100, Math.min(100, col.value));
+                      const heightPct = Math.abs(clamped);
+                      const isPositive = clamped >= 0;
+                      return (
+                        <div key={idx} className="flex flex-col items-center">
+                          <div className="flex h-24 w-full flex-col justify-end">
+                            {isPositive && (
+                              <div
+                                className="mx-auto w-full max-w-8 rounded-t-md transition-all"
+                                style={{
+                                  height: `${Math.max(4, heightPct)}%`,
+                                  backgroundColor: col.color,
+                                }}
+                                title={`${col.label} ${col.tierLabel}: ${clamped > 0 ? '+' : ''}${clamped}`}
+                              />
+                            )}
+                          </div>
+                          <div className="flex h-24 w-full flex-col justify-start">
+                            {!isPositive && (
+                              <div
+                                className="mx-auto w-full max-w-8 rounded-b-md opacity-85 transition-all"
+                                style={{
+                                  height: `${Math.max(4, heightPct)}%`,
+                                  backgroundColor: col.color,
+                                }}
+                                title={`${col.label} ${col.tierLabel}: ${clamped}`}
+                              />
+                            )}
+                          </div>
+                          <div className="mt-1.5 text-[10px] font-bold text-white">{col.tierLabel}</div>
+                          <div className="truncate text-[9px] text-sky-100/65">{col.sub}</div>
+                          <div className="mt-0.5 text-[9px] font-semibold text-white/50">
+                            {col.count} nhà
+                          </div>
                         </div>
-                        <div className="flex h-24 w-full flex-col justify-start">
-                          {!isPositive && (
-                            <div
-                              className="mx-auto w-full max-w-8 rounded-b-md opacity-85 transition-all"
-                              style={{
-                                height: `${Math.max(4, heightPct)}%`,
-                                backgroundColor: col.color,
-                              }}
-                              title={`${col.label} ${col.tierLabel}: ${clamped}`}
-                            />
-                          )}
-                        </div>
-                        <div className="mt-1.5 text-[10px] font-bold text-white">{col.tierLabel}</div>
-                        <div className="truncate text-[9px] text-sky-100/65">{col.sub}</div>
-                        <div className="mt-0.5 text-[9px] font-semibold text-white/50">
-                          {col.count} nhà
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

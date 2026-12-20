@@ -214,88 +214,73 @@ function drawRoadTile(
   if (mask & DIR_W) connections.push(midW);
 
   const laneScale =
-    def.lanes >= 6 ? 1.0 : def.lanes >= 4 ? 0.88 : def.lanes >= 2 ? 0.72 : 0.56;
-  const shoulderW = Math.max(3, 18 * laneScale * zoom);
-  const asphaltW = Math.max(2, 13 * laneScale * zoom);
+    def.lanes >= 6 ? 1.08 : def.lanes >= 4 ? 0.94 : def.lanes >= 2 ? 0.78 : 0.62;
+  const shoulderW = Math.max(4, 21 * laneScale * zoom);
+  const asphaltW = Math.max(3, 16 * laneScale * zoom);
   const center = { x: cx, y: deckCy };
 
+  // Extend each arm slightly past the tile edge midpoint so adjacent tiles weld seamlessly without gaps.
+  const extConnections = connections.map((pt) => ({
+    x: cx + (pt.x - cx) * 1.04,
+    y: deckCy + (pt.y - deckCy) * 1.04,
+  }));
+
+  const drawRoadPass = (width: number, style: string) => {
+    ctx.strokeStyle = style;
+    ctx.fillStyle = style;
+    ctx.lineWidth = width;
+    if (extConnections.length === 0) {
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, width * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    ctx.beginPath();
+    for (const pt of extConnections) {
+      ctx.moveTo(center.x, center.y);
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+    // Smooth flat junction cap covering the center of curves/T-junctions/4-way intersections
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, width * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
   ctx.save();
-  ctx.lineCap = 'round';
+  ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
 
-  // Draw sidewalk / shoulder / bridge deck base
-  ctx.strokeStyle = bridge ? '#cbd5e1' : def.shoulderColor;
-  ctx.lineWidth = shoulderW;
-  ctx.beginPath();
-  if (connections.length === 0) {
-    ctx.moveTo(cx - 0.5, deckCy);
-    ctx.lineTo(cx + 0.5, deckCy);
-  } else {
-    for (const pt of connections) {
-      ctx.moveTo(center.x, center.y);
-      ctx.lineTo(pt.x, pt.y);
-    }
-  }
-  ctx.stroke();
+  // Sidewalk / shoulder / bridge deck base
+  drawRoadPass(shoulderW, bridge ? '#cbd5e1' : def.shoulderColor);
 
-  // Draw asphalt road surface
-  ctx.strokeStyle = def.asphaltColor;
-  ctx.lineWidth = asphaltW;
-  ctx.beginPath();
-  if (connections.length === 0) {
-    ctx.moveTo(cx - 0.5, deckCy);
-    ctx.lineTo(cx + 0.5, deckCy);
-  } else {
-    for (const pt of connections) {
-      ctx.moveTo(center.x, center.y);
-      ctx.lineTo(pt.x, pt.y);
-    }
-  }
-  ctx.stroke();
+  // Seamless asphalt road surface
+  drawRoadPass(asphaltW, def.asphaltColor);
 
   // Wet road darkening during rain/storm or local water accumulation
   if (wetLevel > 0.08) {
-    ctx.strokeStyle = `rgba(10, 22, 38, ${Math.min(0.45, wetLevel * 0.42)})`;
-    ctx.lineWidth = asphaltW;
-    ctx.beginPath();
-    if (connections.length === 0) {
-      ctx.moveTo(cx - 0.5, deckCy);
-      ctx.lineTo(cx + 0.5, deckCy);
-    } else {
-      for (const pt of connections) {
-        ctx.moveTo(center.x, center.y);
-        ctx.lineTo(pt.x, pt.y);
-      }
-    }
-    ctx.stroke();
+    drawRoadPass(asphaltW, `rgba(10, 22, 38, ${Math.min(0.45, wetLevel * 0.42)})`);
   }
 
   // Highlight congested/jammed road segments in vivid red so players immediately see where to upgrade
   const trafficLoad = tile.trafficLoad ?? 0;
   if (trafficLoad >= TRAFFIC_JAM_THRESHOLD) {
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
-    ctx.lineWidth = Math.max(shoulderW * 0.92, asphaltW + 2 * zoom);
-    ctx.beginPath();
-    if (connections.length === 0) {
-      ctx.moveTo(cx - 0.5, deckCy);
-      ctx.lineTo(cx + 0.5, deckCy);
-    } else {
-      for (const pt of connections) {
-        ctx.moveTo(center.x, center.y);
-        ctx.lineTo(pt.x, pt.y);
-      }
-    }
-    ctx.stroke();
+    drawRoadPass(Math.max(shoulderW * 0.92, asphaltW + 2 * zoom), 'rgba(239, 68, 68, 0.78)');
   }
 
-  // Center lane markings / median
+  // Clean center lane markings / median (kept slightly short of intersection hubs for crispness)
   if (connections.length > 0 && zoom >= 0.45) {
+    const isIntersection = connections.length >= 3;
+    const startRatio = isIntersection ? 0.42 : 0;
     ctx.strokeStyle = def.markingColor;
-    ctx.lineWidth = Math.max(0.8, (def.hasMedian ? 1.8 : 1.1) * zoom);
-    ctx.setLineDash(def.hasMedian ? [] : [3 * zoom, 3 * zoom]);
+    ctx.lineWidth = Math.max(0.8, (def.hasMedian ? 1.8 : 1.05) * zoom);
+    ctx.lineCap = 'butt';
+    ctx.setLineDash(def.hasMedian ? [] : [3.2 * zoom, 3.2 * zoom]);
     ctx.beginPath();
     for (const pt of connections) {
-      ctx.moveTo(center.x, center.y);
+      const sx = center.x + (pt.x - center.x) * startRatio;
+      const sy = center.y + (pt.y - center.y) * startRatio;
+      ctx.moveTo(sx, sy);
       ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();

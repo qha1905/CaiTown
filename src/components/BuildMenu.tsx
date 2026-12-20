@@ -614,10 +614,10 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           🚌
                         </div>
                         <span className="truncate text-xs font-bold text-white">
-                          Xe buýt & Ga tàu
+                          Xe buýt, Đèn & Ga tàu
                         </span>
                         <span className="mt-0.5 text-[10px] text-sky-100/70">
-                          5 công trình: xe buýt, bến xe, ga tàu, Metro, sân bay ›
+                          7 công trình: đèn tín hiệu, vòng xoay, xe buýt, bến xe, ga tàu, Metro, sân bay ›
                         </span>
                       </button>
                     </>

@@ -256,6 +256,8 @@ export function updateTrafficLoadFromVehicles(
   // Public transit stations reduce nearby congestion pressure within their service radius.
   const transitRelief = new Float32Array(size * size);
   const TRANSIT_RELIEF: Record<string, { radius: number; relief: number }> = {
+    traffic_light: { radius: 3, relief: 0.22 },
+    roundabout_vn: { radius: 6, relief: 0.35 },
     bus_stop: { radius: 4, relief: 0.16 },
     bus_station: { radius: 7, relief: 0.28 },
     train_station: { radius: 8, relief: 0.3 },
