@@ -4,9 +4,9 @@
 
 **Blocked by:** 05: Thời tiết nhiệt đới, Chống ngập 3 lớp & Hư hại bão nhẹ
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Xe cộ sinh theo mật độ dân/thương mại (xe máy chiếm đa số), di chuyển đúng làn trên **Road** liên thông và giảm tốc rõ rệt trên ô mưa/ngập.
-- [ ] 6 lớp phủ Heatmap tô màu trực quan trên Canvas theo dữ liệu thật của từng **Tile** và bật/tắt gọn gàng từ thanh công cụ trái.
-- [ ] Icon cảnh báo `!` nổi trên đầu công trình khi thiếu điện, thiếu nước, ngập nặng, kẹt xe hoặc hư hại bão.
-- [ ] Thanh Cố vấn Tiếng Việt đưa ra thông báo đúng ngữ cảnh (bao gồm cảnh báo áp thấp nhiệt đới và ngập cục bộ), bấm "Đi tới vị trí" đưa camera tới đúng ô và nút "Sửa tất cả" hoạt động.
+- [x] Xe cộ sinh theo mật độ dân/thương mại (xe máy chiếm đa số), di chuyển đúng làn trên **Road** liên thông và giảm tốc rõ rệt trên ô mưa/ngập.
+- [x] 6 lớp phủ Heatmap tô màu trực quan trên Canvas theo dữ liệu thật của từng **Tile** và bật/tắt gọn gàng từ thanh công cụ trái.
+- [x] Icon cảnh báo `!` nổi trên đầu công trình khi thiếu điện, thiếu nước, ngập nặng, kẹt xe hoặc hư hại bão.
+- [x] Thanh Cố vấn Tiếng Việt đưa ra thông báo đúng ngữ cảnh (bao gồm cảnh báo áp thấp nhiệt đới và ngập cục bộ), bấm "Đi tới vị trí" đưa camera tới đúng ô và nút "Sửa tất cả" hoạt động.
