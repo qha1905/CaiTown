@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   getRoadDefinition,
   getStructureDefinition,
@@ -63,6 +63,17 @@ export const TileInspector: React.FC<TileInspectorProps> = ({
   onClose,
   onRepair,
 }) => {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose]);
+
   const econ = computeTileEconomics(region, tile);
   const structure = tile.structureAnchor
     ? region.structures[anchorKey(tile.structureAnchor.x, tile.structureAnchor.y)]

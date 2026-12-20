@@ -193,7 +193,7 @@ export function generateAdvisorAlerts(region: RegionState): AdvisorAlert[] {
       category: 'weather_storm',
       title: 'Cảnh báo bão nhiệt đới',
       message:
-        'Bão nhiệt đới đang đổ bộ kèm mưa rất lớn! Hãy bật heatmap Thoát nước, kiểm tra cống/đê bao và chuẩn bị sửa chữa công trình hư hại nhẹ.',
+        'Bão nhiệt đới đang đổ bộ kèm mưa rất lớn! Hãy bật lớp phủ Thoát nước, kiểm tra cống/đê bao và chuẩn bị sửa chữa công trình hư hại nhẹ.',
     });
   } else if (weather?.forecast?.[0] === 'storm') {
     alerts.push({
@@ -286,7 +286,7 @@ export function generateAdvisorAlerts(region: RegionState): AdvisorAlert[] {
       category: 'local_flood',
       title: `Cảnh báo ngập cục bộ (${lightFloodCount} ô)`,
       message:
-        'Một số ô đất thấp bắt đầu đọng nước. Mở heatmap Thoát nước để kiểm tra và nâng cấp cống kịp thời.',
+        'Một số ô đất thấp bắt đầu đọng nước. Mở lớp phủ Thoát nước để kiểm tra và nâng cấp cống kịp thời.',
       targetCoord: lightFloodCoord,
       count: lightFloodCount,
     });

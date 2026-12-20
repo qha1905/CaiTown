@@ -95,7 +95,7 @@ export const HeatmapBar: React.FC<HeatmapBarProps> = ({
       {activeItem && (
         <div className="rounded-xl border border-white/20 bg-slate-900/85 px-3 py-1.5 text-[11px] text-white shadow-lg backdrop-blur-md">
           <div className="font-bold text-amber-300">
-            {activeItem.icon} Heatmap {activeItem.label}
+            {activeItem.icon} Lớp phủ {activeItem.label}
           </div>
           <div className="mt-0.5 text-[10px] text-sky-100/85">{activeItem.legend}</div>
         </div>

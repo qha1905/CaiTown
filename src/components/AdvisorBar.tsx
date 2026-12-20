@@ -32,7 +32,7 @@ export const AdvisorBar: React.FC<AdvisorBarProps> = ({
       <button
         type="button"
         onClick={() => setDismissed(false)}
-        className="pointer-events-auto fixed left-1/2 top-4 z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/60 bg-slate-900/90 px-3 py-1.5 text-xs font-bold text-amber-300 shadow-xl backdrop-blur-md transition hover:bg-slate-800"
+        className="pointer-events-auto fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/60 bg-slate-900/90 px-3 py-1.5 text-xs font-bold text-amber-300 shadow-xl backdrop-blur-md transition hover:bg-slate-800"
         title="Mở Thanh Cố vấn Tiếng Việt"
       >
         <span>!</span>
@@ -54,7 +54,7 @@ export const AdvisorBar: React.FC<AdvisorBarProps> = ({
       : 'bg-amber-400 text-slate-950';
 
   return (
-    <div className="pointer-events-auto fixed left-1/2 top-4 z-20 w-[min(92vw,540px)] -translate-x-1/2">
+    <div className="pointer-events-auto fixed bottom-4 left-1/2 z-20 w-[min(92vw,540px)] -translate-x-1/2">
       <div
         className={`flex flex-col gap-2 rounded-2xl border px-3.5 py-2.5 shadow-2xl backdrop-blur-md ${toneClass}`}
       >
