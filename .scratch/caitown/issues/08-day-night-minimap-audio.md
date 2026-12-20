@@ -6,6 +6,6 @@
 
 **Status:** ready-for-agent
 
-- [ ] Chế độ Ngày/Đêm chuyển đổi mượt qua 3 trạng thái (Tự động / Luôn ngày / Luôn đêm); ban đêm có hiệu ứng đèn đường và cửa sổ phát sáng trên công trình.
-- [ ] Minimap thời gian thực phản ánh chính xác bản đồ hiện tại, hiển thị khung camera và cho phép bấm/kéo để di chuyển camera tới đúng vị trí.
-- [ ] Web Audio API procedural phát hiệu ứng âm thanh cho thao tác đặt/xóa, mưa/sấm chớp và lên cấp mà không cần file audio ngoài, tuân theo nút bật/tắt âm thanh trong Cài đặt.
+- [x] Chế độ Ngày/Đêm chuyển đổi mượt qua 3 trạng thái (Tự động / Luôn ngày / Luôn đêm); ban đêm có hiệu ứng đèn đường và cửa sổ phát sáng trên công trình.
+- [x] Minimap thời gian thực phản ánh chính xác bản đồ hiện tại, hiển thị khung camera và cho phép bấm/kéo để di chuyển camera tới đúng vị trí.
+- [x] Web Audio API procedural phát hiệu ứng âm thanh cho thao tác đặt/xóa, mưa/sấm chớp và lên cấp mà không cần file audio ngoài, tuân theo nút bật/tắt âm thanh trong Cài đặt.
