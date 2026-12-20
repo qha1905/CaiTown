@@ -363,7 +363,7 @@ export function updateWaterAccumulation(region: RegionState): void {
   }
 
   const rainInflow =
-    weather.current === 'storm' ? 0.28 : weather.current === 'rain' ? 0.16 : 0;
+    weather.current === 'storm' ? 0.22 : weather.current === 'rain' ? 0.1 : 0;
   const isWetWeather = rainInflow > 0;
 
   for (let y = 0; y < size; y++) {
@@ -374,21 +374,25 @@ export function updateWaterAccumulation(region: RegionState): void {
         continue;
       }
 
+      const waterfront = isWaterfrontTile(tiles, x, y);
+      const nearRiverLowland = tile.elevation === 1 && isNearWater(tiles, x, y, 2);
       let delta = rainInflow;
 
-      // High tide surge along waterfront and adjacent low land
+      // High tide surge / river overflow concentrated strictly along riverbanks and low waterfront tiles
       if (weather.highTide) {
-        const waterfront = isWaterfrontTile(tiles, x, y);
         if (waterfront) {
-          const baseSurge = tile.elevation === 1 ? 0.14 : tile.elevation === 2 ? 0.05 : 0;
+          const baseSurge = tile.elevation === 1 ? 0.18 : tile.elevation === 2 ? 0.08 : 0;
           if (tile.embankment) {
             delta += tile.embankment.level >= 2 ? 0 : baseSurge * 0.15;
           } else {
             delta += baseSurge;
           }
-        } else if (tile.elevation === 1 && isNearWater(tiles, x, y, 2)) {
-          delta += hasNearbyEmbankment(tiles, x, y, 2) ? 0.01 : 0.04;
+        } else if (nearRiverLowland) {
+          delta += hasNearbyEmbankment(tiles, x, y, 2) ? 0.01 : 0.09;
         }
+      } else if (weather.current === 'storm' && (waterfront || nearRiverLowland)) {
+        // Riverbanks also swell slightly during heavy storms even without peak high tide
+        delta += tile.embankment ? 0.01 : 0.06;
       }
 
       // Impervious concrete / urbanization penalty vs natural green absorption
@@ -396,25 +400,25 @@ export function updateWaterAccumulation(region: RegionState): void {
         const isConcreteRoad = Boolean(tile.road && tile.road.type !== 'dirt');
         const hasBuilding = Boolean(tile.structureAnchor);
         if (isConcreteRoad || hasBuilding) {
-          delta += 0.05;
+          delta += 0.04;
         } else if (!tile.zone) {
-          // Undeveloped vegetated land absorbs a bit more rainwater
-          delta -= 0.025;
+          // Undeveloped vegetated land absorbs rainwater readily
+          delta -= 0.03;
         }
       }
 
-      // Natural elevation runoff (highland drains faster, low land pools longer)
+      // Natural elevation runoff (inland plains drain normal rain; low banks pool water)
       if (tile.elevation === 1) {
-        delta -= 0.02;
+        delta -= 0.05;
       } else if (tile.elevation === 2) {
-        delta -= 0.06;
+        delta -= 0.11;
       } else {
-        delta -= 0.12;
+        delta -= 0.18;
       }
 
-      // Extra drying evaporation when sunny
+      // Faster evaporation when sunny
       if (weather.current === 'sunny') {
-        delta -= 0.08;
+        delta -= 0.12;
       }
 
       // Layer 1: Road inline Drain (self + immediate orthogonal neighbor benefit)
@@ -444,11 +448,22 @@ export function updateWaterAccumulation(region: RegionState): void {
       // Layer 3: Pump stations, retention lakes, parks
       delta -= mitigationGrid[y * size + x];
 
-      tile.waterAccumulation = clamp(
+      let nextWater = clamp(
         Math.round((tile.waterAccumulation + delta) * 1000) / 1000,
         0,
         WATER_MAX,
       );
+
+      // Keep severe flooding anchored to riverbanks/lowlands rather than flooding the entire inland city
+      if (!waterfront && !nearRiverLowland) {
+        const inlandCap =
+          weather.current === 'storm' ? 0.3 : weather.current === 'rain' ? 0.12 : WATER_MAX;
+        if (nextWater > inlandCap) {
+          nextWater = Math.max(inlandCap, Math.round((tile.waterAccumulation - 0.08) * 1000) / 1000);
+        }
+      }
+
+      tile.waterAccumulation = nextWater;
     }
   }
 }
