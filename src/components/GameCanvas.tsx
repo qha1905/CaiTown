@@ -490,7 +490,14 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
                 : isRoadTool
                   ? 'traffic'
                   : 'none';
-        const hideBuildings = isRoadTool || isWaterTool;
+        const hideBuildings =
+          isRoadTool ||
+          isWaterTool ||
+          isPowerTool ||
+          effectiveHeatmap === 'traffic' ||
+          effectiveHeatmap === 'power' ||
+          effectiveHeatmap === 'water' ||
+          effectiveHeatmap === 'drainage';
         const showWaterPipes = isWaterTool || effectiveHeatmap === 'water';
 
         renderTerrain(ctx, width, height, regionRef.current, cameraRef.current, {
