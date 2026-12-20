@@ -426,7 +426,10 @@ function drawStructureSprite(
   camera: CameraState,
   opts?: { lifted?: boolean; alpha?: number },
 ): void {
-  const sprite = getStructureSprite(structure.defId);
+  const sprite = getStructureSprite(
+    structure.defId,
+    structure.originX * 31 + structure.originY * 17,
+  );
   const anchorTile = tiles[structure.originY]?.[structure.originX];
   if (!anchorTile) return;
 
@@ -1107,7 +1110,10 @@ function drawDayNightLightingAndLights(
     const anchorTile = tiles[structure.originY]?.[structure.originX];
     if (!anchorTile) continue;
 
-    const sprite = getStructureSprite(structure.defId);
+    const sprite = getStructureSprite(
+      structure.defId,
+      structure.originX * 31 + structure.originY * 17,
+    );
     const drawElev = anchorTile.elevation === 0 ? -0.18 : anchorTile.elevation;
     const centerGridX = structure.originX + (structure.width - 1) / 2;
     const centerGridY = structure.originY + (structure.height - 1) / 2;
@@ -1390,7 +1396,10 @@ export function renderTerrain(
       structure.originX === options.liftedStructureAnchor.x &&
       structure.originY === options.liftedStructureAnchor.y;
     if (isLifted) continue;
-    const sprite = getStructureSprite(structure.defId);
+    const sprite = getStructureSprite(
+      structure.defId,
+      structure.originX * 31 + structure.originY * 17,
+    );
     drawWarningBadge(
       ctx,
       structure,

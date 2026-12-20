@@ -291,12 +291,35 @@ function drawSignPlaque(
   ctx.fillRect(x - w / 2 + 1.5, y - h / 2 + 1.5, w - 3, Math.max(1.5, h * 0.35));
 }
 
+function getZoneVariantCount(defId: string): number {
+  switch (defId) {
+    case 'zone_res_1':
+      return 3;
+    case 'zone_res_2':
+    case 'zone_res_3':
+      return 4;
+    case 'zone_com_1':
+    case 'zone_com_2':
+      return 3;
+    case 'zone_com_3':
+      return 4;
+    case 'zone_ind_1':
+    case 'zone_ind_2':
+      return 3;
+    case 'zone_ind_3':
+      return 4;
+    default:
+      return 1;
+  }
+}
+
 function drawSpriteContent(
   ctx: DrawCtx,
   defId: string,
   w: number,
   h: number,
   p: (gx: number, gy: number, z?: number) => { x: number; y: number },
+  variant = 0,
 ): void {
   // Soft ambient ground shadow slightly offset right
   const sh = p(w * 0.52, h * 0.52, 0);
@@ -788,126 +811,235 @@ function drawSpriteContent(
     }
 
     case 'zone_res_1': {
-      // Nhà cấp 4 mái ngói đỏ có sân trước
+      // Nhà cấp 4 (3 biến thể màu tường/mái ngói)
       drawGroundBase(ctx, p, w, h, '#bbf7d0', '#4ade80');
-      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.56, 0, 12, '#fef3c7', '#fde68a', '#f5d0a9', '#b45309');
-      drawPitchedRoof(ctx, p, 0.14, 0.14, 0.72, 0.64, 12, 11, '#ef4444', '#dc2626', '#b91c1c');
+      const palettes = [
+        { wallTop: '#fef3c7', wallL: '#fde68a', wallR: '#f5d0a9', roofT: '#ef4444', roofL: '#dc2626', roofR: '#b91c1c' },
+        { wallTop: '#f8fafc', wallL: '#e2e8f0', wallR: '#cbd5e1', roofT: '#15803d', roofL: '#166534', roofR: '#14532d' },
+        { wallTop: '#e0f2fe', wallL: '#bae6fd', wallR: '#7dd3fc', roofT: '#ea580c', roofL: '#c2410c', roofR: '#9a3412' },
+      ];
+      const pal = palettes[variant % palettes.length]!;
+      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.56, 0, 12, pal.wallTop, pal.wallL, pal.wallR, '#78350f');
+      drawPitchedRoof(ctx, p, 0.14, 0.14, 0.72, 0.64, 12, 11, pal.roofT, pal.roofL, pal.roofR);
       const d = p(0.5, 0.74, 3);
       ctx.fillStyle = '#78350f';
       ctx.fillRect(d.x - 2.5, d.y - 3.5, 5, 7);
+      if (variant % 3 === 1) {
+        const tp = p(0.18, 0.84, 0);
+        drawTree(ctx, tp.x, tp.y, 0.52, '#166534', '#4ade80');
+      }
       break;
     }
 
     case 'zone_res_2': {
-      // Nhà ống phố thị 3 tầng có ban công và bồn nước inox
+      // Nhà ống phố thị 3-4 tầng (4 biến thể màu sắc + mái/bồn nước)
       drawGroundBase(ctx, p, w, h, '#d1fae5', '#34d399');
-      drawIsoBox(ctx, p, 0.22, 0.16, 0.56, 0.66, 0, 32, '#f1f5f9', '#fef9c3', '#e2e8f0', '#64748b');
+      const palettes = [
+        { wallT: '#f1f5f9', wallL: '#fef9c3', wallR: '#e2e8f0', trim: '#16a34a', h: 32 },
+        { wallT: '#ecfeff', wallL: '#a7f3d0', wallR: '#6ee7b7', trim: '#0284c7', h: 36 },
+        { wallT: '#fff1f2', wallL: '#fecdd3', wallR: '#fda4af', trim: '#e11d48', h: 30 },
+        { wallT: '#eff6ff', wallL: '#bfdbfe', wallR: '#93c5fd', trim: '#f59e0b', h: 38 },
+      ];
+      const pal = palettes[variant % palettes.length]!;
+      drawIsoBox(ctx, p, 0.22, 0.16, 0.56, 0.66, 0, pal.h, pal.wallT, pal.wallL, pal.wallR, '#64748b');
       // Accent facade trim & balconies
-      drawIsoBox(ctx, p, 0.2, 0.76, 0.6, 0.08, 12, 14, '#16a34a', '#15803d', '#166534');
-      drawIsoBox(ctx, p, 0.2, 0.76, 0.6, 0.08, 22, 24, '#16a34a', '#15803d', '#166534');
-      // Stainless steel water tank (bồn nước inox) on roof
-      drawIsoBox(ctx, p, 0.28, 0.22, 0.2, 0.2, 32, 39, '#e2e8f0', '#cbd5e1', '#94a3b8');
+      drawIsoBox(ctx, p, 0.2, 0.76, 0.6, 0.08, 12, 14, pal.trim, pal.trim, '#334155');
+      drawIsoBox(ctx, p, 0.2, 0.76, 0.6, 0.08, 22, 24, pal.trim, pal.trim, '#334155');
+      if (variant % 2 === 0) {
+        // Bồn nước inox
+        drawIsoBox(ctx, p, 0.28, 0.22, 0.2, 0.2, pal.h, pal.h + 7, '#e2e8f0', '#cbd5e1', '#94a3b8');
+      } else {
+        // Mái tôn xéo / tum sân thượng
+        drawIsoBox(ctx, p, 0.22, 0.2, 0.34, 0.32, pal.h, pal.h + 8, '#f8fafc', '#cbd5e1', '#94a3b8');
+      }
       break;
     }
 
     case 'zone_res_3': {
-      // Chung cư cao tầng hiện đại Việt Nam
+      // Chung cư cao tầng hiện đại Việt Nam (4 mẫu kiến trúc khác biệt)
       drawGroundBase(ctx, p, w, h, '#dcfce7', '#22c55e');
-      drawIsoBox(ctx, p, 0.15, 0.15, 0.7, 0.7, 0, 10, '#e2e8f0', '#cbd5e1', '#94a3b8');
-      drawIsoBox(ctx, p, 0.2, 0.2, 0.6, 0.6, 10, 62, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
-      // Horizontal floor window bands
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      for (let z = 18; z <= 56; z += 8) {
-        const a = p(0.22, 0.8, z);
-        const b = p(0.78, 0.8, z);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        const c = p(0.8, 0.22, z);
-        ctx.beginPath();
-        ctx.moveTo(b.x, b.y);
-        ctx.lineTo(c.x, c.y);
-        ctx.stroke();
+      if (variant % 4 === 0) {
+        // Mẫu A: Chung cư kem-xanh cổ điển có tum máy
+        drawIsoBox(ctx, p, 0.15, 0.15, 0.7, 0.7, 0, 10, '#e2e8f0', '#cbd5e1', '#94a3b8');
+        drawIsoBox(ctx, p, 0.2, 0.2, 0.6, 0.6, 10, 62, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        for (let z = 18; z <= 56; z += 8) {
+          const a = p(0.22, 0.8, z);
+          const b = p(0.78, 0.8, z);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          const c = p(0.8, 0.22, z);
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(c.x, c.y);
+          ctx.stroke();
+        }
+        drawIsoBox(ctx, p, 0.34, 0.34, 0.32, 0.32, 62, 69, '#334155', '#475569', '#1e293b');
+      } else if (variant % 4 === 1) {
+        // Mẫu B: Tháp đôi căn hộ xanh xám (kiểu khu đô thị mới)
+        drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 10, '#bbf7d0', '#94a3b8', '#64748b');
+        drawIsoBox(ctx, p, 0.14, 0.16, 0.32, 0.56, 10, 66, '#f1f5f9', '#cbd5e1', '#64748b', '#334155');
+        drawIsoBox(ctx, p, 0.54, 0.24, 0.32, 0.56, 10, 56, '#f1f5f9', '#cbd5e1', '#64748b', '#334155');
+        drawWindowGrid(ctx, p, 'left', 0.16, 0.72, 0.28, 16, 62, 2, 6, '#38bdf8');
+        drawWindowGrid(ctx, p, 'left', 0.56, 0.8, 0.28, 16, 52, 2, 5, '#0ea5e9');
+      } else if (variant % 4 === 2) {
+        // Mẫu C: Chung cư trắng - cam đất có ban công ngang
+        drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 0, 8, '#fed7aa', '#fdba74', '#fb923c');
+        drawIsoBox(ctx, p, 0.18, 0.2, 0.64, 0.58, 8, 54, '#fff7ed', '#ffedd5', '#fed7aa', '#c2410c');
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2;
+        for (let z = 16; z <= 48; z += 8) {
+          const a = p(0.18, 0.78, z);
+          const b = p(0.82, 0.78, z);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+        // Sân thượng xanh
+        drawIsoBox(ctx, p, 0.24, 0.26, 0.52, 0.46, 54, 57, '#22c55e', '#16a34a', '#15803d');
+      } else {
+        // Mẫu D: Cao ốc căn hộ kính xanh ngọc lam
+        drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 0, 12, '#e2e8f0', '#94a3b8', '#64748b');
+        drawIsoBox(ctx, p, 0.22, 0.22, 0.56, 0.56, 12, 70, '#ccfbf1', '#14b8a6', '#0f766e', '#115e59');
+        drawWindowGrid(ctx, p, 'left', 0.25, 0.78, 0.5, 18, 66, 3, 6, '#e0f2fe');
+        drawWindowGrid(ctx, p, 'right', 0.78, 0.25, 0.5, 18, 66, 3, 6, '#99f6e4');
       }
-      // Rooftop mechanical crown
-      drawIsoBox(ctx, p, 0.34, 0.34, 0.32, 0.32, 62, 69, '#334155', '#475569', '#1e293b');
       break;
     }
 
     case 'zone_com_1': {
-      // Tạp hóa & quán cà phê mái hiên sọc
+      // Tạp hóa & quán cà phê mái hiên sọc (3 biến thể màu)
       drawGroundBase(ctx, p, w, h, '#dbeafe', '#60a5fa');
-      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 0, 15, '#e0f2fe', '#fef3c7', '#fde68a', '#0284c7');
-      // Awning (mái hiên)
-      drawIsoBox(ctx, p, 0.15, 0.72, 0.7, 0.16, 7, 9, '#ef4444', '#dc2626', '#2563eb');
-      // Roof sign board
-      drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.12, 15, 20, '#38bdf8', '#0284c7', '#0369a1');
+      const palettes = [
+        { awning: '#ef4444', sign: '#38bdf8', wall: '#fef3c7' },
+        { awning: '#16a34a', sign: '#fbbf24', wall: '#ecfdf5' },
+        { awning: '#2563eb', sign: '#f43f5e', wall: '#f8fafc' },
+      ];
+      const pal = palettes[variant % palettes.length]!;
+      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 0, 15, '#e0f2fe', pal.wall, '#e2e8f0', '#0284c7');
+      drawIsoBox(ctx, p, 0.15, 0.72, 0.7, 0.16, 7, 9, pal.awning, pal.awning, '#1e293b');
+      drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.12, 15, 20, pal.sign, pal.sign, '#0f172a');
       break;
     }
 
     case 'zone_com_2': {
-      // Shophouse thương mại 3 tầng
+      // Shophouse thương mại 3 tầng (3 biến thể màu)
       drawGroundBase(ctx, p, w, h, '#bfdbfe', '#3b82f6');
-      drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 0, 34, '#e2e8f0', '#dbeafe', '#bfdbfe', '#2563eb');
-      // Bright commercial signage strip
-      drawIsoBox(ctx, p, 0.14, 0.76, 0.72, 0.1, 12, 16, '#fbbf24', '#f59e0b', '#d97706');
-      // Rooftop glass edge
-      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 34, 37, '#1d4ed8', '#1e40af', '#1e3a8a');
+      const palettes = [
+        { wallL: '#dbeafe', wallR: '#bfdbfe', sign: '#fbbf24', roof: '#1d4ed8', h: 34 },
+        { wallL: '#ffedd5', wallR: '#fed7aa', sign: '#ef4444', roof: '#c2410c', h: 32 },
+        { wallL: '#e0f2fe', wallR: '#bae6fd', sign: '#10b981', roof: '#0f766e', h: 38 },
+      ];
+      const pal = palettes[variant % palettes.length]!;
+      drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 0, pal.h, '#e2e8f0', pal.wallL, pal.wallR, '#2563eb');
+      drawIsoBox(ctx, p, 0.14, 0.76, 0.72, 0.1, 12, 16, pal.sign, pal.sign, '#334155');
+      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, pal.h, pal.h + 3, pal.roof, pal.roof, '#1e293b');
       break;
     }
 
     case 'zone_com_3': {
-      // Trung tâm thương mại kính hiện đại
+      // Trung tâm thương mại & Cao ốc văn phòng (4 mẫu hoàn toàn khác nhau)
       drawGroundBase(ctx, p, w, h, '#dbeafe', '#2563eb');
-      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 14, '#cbd5e1', '#94a3b8', '#64748b');
-      drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 14, 58, '#bae6fd', '#38bdf8', '#0284c7', '#0369a1');
-      drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.52, 58, 72, '#e0f2fe', '#0ea5e9', '#0369a1', '#075985');
-      // Golden logo accent
-      const lp = p(0.5, 0.84, 50);
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2);
-      ctx.fill();
+      if (variant % 4 === 0) {
+        // Mẫu A: Tháp kính xanh dương hiện đại có logo vàng
+        drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 14, '#cbd5e1', '#94a3b8', '#64748b');
+        drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 14, 58, '#bae6fd', '#38bdf8', '#0284c7', '#0369a1');
+        drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.52, 58, 72, '#e0f2fe', '#0ea5e9', '#0369a1', '#075985');
+        const lp = p(0.5, 0.84, 50);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (variant % 4 === 1) {
+        // Mẫu B: Trung tâm thương mại (Mall) khối lớn mặt tiền LED cam đỏ
+        drawIsoBox(ctx, p, 0.08, 0.1, 0.84, 0.8, 0, 26, '#f1f5f9', '#e2e8f0', '#cbd5e1', '#475569');
+        drawIsoBox(ctx, p, 0.12, 0.84, 0.76, 0.08, 16, 22, '#f97316', '#ea580c', '#c2410c');
+        drawIsoBox(ctx, p, 0.16, 0.18, 0.68, 0.52, 26, 36, '#fef3c7', '#38bdf8', '#0284c7', '#0369a1');
+        const sign = p(0.5, 0.88, 19);
+        drawSignPlaque(ctx, sign.x, sign.y, 18, 6, '#dc2626', '#fde047');
+      } else if (variant % 4 === 2) {
+        // Mẫu C: Cao ốc văn phòng kính xám bạc giật cấp
+        drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 0, 12, '#e2e8f0', '#64748b', '#475569');
+        drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 12, 48, '#f8fafc', '#94a3b8', '#475569', '#1e293b');
+        drawIsoBox(ctx, p, 0.28, 0.22, 0.44, 0.44, 48, 76, '#e2e8f0', '#cbd5e1', '#64748b', '#334155');
+        drawWindowGrid(ctx, p, 'left', 0.22, 0.82, 0.56, 16, 44, 3, 4, '#38bdf8');
+        drawWindowGrid(ctx, p, 'right', 0.82, 0.22, 0.56, 16, 44, 3, 4, '#bae6fd');
+      } else {
+        // Mẫu D: Tòa nhà xanh lục bảo có vườn treo trên mái
+        drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 10, '#d1fae5', '#64748b', '#475569');
+        drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 10, 56, '#a7f3d0', '#10b981', '#047857', '#065f46');
+        drawIsoBox(ctx, p, 0.22, 0.22, 0.56, 0.56, 56, 61, '#22c55e', '#16a34a', '#15803d');
+        const tp = p(0.5, 0.5, 61);
+        drawTree(ctx, tp.x, tp.y, 0.6, '#14532d', '#4ade80');
+      }
       break;
     }
 
     case 'zone_ind_1': {
-      // Xưởng thủ công mái tôn
+      // Xưởng thủ công mái tôn (3 màu mái)
       drawGroundBase(ctx, p, w, h, '#fef3c7', '#f59e0b');
+      const roofs = [
+        ['#64748b', '#475569', '#334155'],
+        ['#2563eb', '#1d4ed8', '#1e3a8a'],
+        ['#dc2626', '#b91c1c', '#7f1d1d'],
+      ] as const;
+      const [rt, rl, rr] = roofs[variant % roofs.length]!;
       drawIsoBox(ctx, p, 0.14, 0.18, 0.72, 0.64, 0, 14, '#94a3b8', '#cbd5e1', '#94a3b8', '#475569');
-      drawPitchedRoof(ctx, p, 0.12, 0.16, 0.76, 0.68, 14, 7, '#64748b', '#475569', '#334155');
+      drawPitchedRoof(ctx, p, 0.12, 0.16, 0.76, 0.68, 14, 7, rt, rl, rr);
       break;
     }
 
     case 'zone_ind_2': {
-      // Kho bãi sản xuất
+      // Kho bãi sản xuất (3 biến thể màu & bồn chứa)
       drawGroundBase(ctx, p, w, h, '#fde68a', '#d97706');
-      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 22, '#94a3b8', '#e2e8f0', '#94a3b8', '#475569');
+      const colors = [
+        { wallL: '#e2e8f0', wallR: '#94a3b8', door: '#f59e0b' },
+        { wallL: '#dbeafe', wallR: '#60a5fa', door: '#ef4444' },
+        { wallL: '#fef3c7', wallR: '#fcd34d', door: '#16a34a' },
+      ];
+      const c = colors[variant % colors.length]!;
+      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 22, '#94a3b8', c.wallL, c.wallR, '#475569');
       drawIsoBox(ctx, p, 0.16, 0.16, 0.34, 0.34, 22, 28, '#475569', '#334155', '#1e293b');
-      // Cargo door
       const gd = p(0.55, 0.88, 6);
-      ctx.fillStyle = '#f59e0b';
+      ctx.fillStyle = c.door;
       ctx.fillRect(gd.x - 5, gd.y - 6, 10, 10);
       break;
     }
 
     case 'zone_ind_3': {
-      // Nhà máy công nghiệp có ống khói
+      // Nhà máy sản xuất công nghiệp (4 mẫu đa dạng)
       drawGroundBase(ctx, p, w, h, '#fcd34d', '#b45309');
-      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.68, 0, 26, '#64748b', '#94a3b8', '#475569', '#1e293b');
-      // Tall smokestack
-      drawIsoBox(ctx, p, 0.64, 0.18, 0.18, 0.18, 26, 56, '#e2e8f0', '#94a3b8', '#64748b');
-      // Red warning stripe on smokestack
-      drawIsoBox(ctx, p, 0.64, 0.18, 0.18, 0.18, 46, 50, '#ef4444', '#dc2626', '#b91c1c');
-      // Tiny smoke puff
-      const sp = p(0.73, 0.27, 62);
-      ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
-      ctx.arc(sp.x + 6, sp.y - 4, 4, 0, Math.PI * 2);
-      ctx.fill();
+      if (variant % 4 === 0) {
+        // Mẫu A: Nhà máy ống khói đỏ-trắng
+        drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.68, 0, 26, '#64748b', '#94a3b8', '#475569', '#1e293b');
+        drawIsoBox(ctx, p, 0.64, 0.18, 0.18, 0.18, 26, 56, '#e2e8f0', '#94a3b8', '#64748b');
+        drawIsoBox(ctx, p, 0.64, 0.18, 0.18, 0.18, 46, 50, '#ef4444', '#dc2626', '#b91c1c');
+        const sp = p(0.73, 0.27, 62);
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
+        ctx.arc(sp.x + 6, sp.y - 4, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (variant % 4 === 1) {
+        // Mẫu B: Nhà xưởng mái răng cưa xanh dương (không khói đen)
+        drawIsoBox(ctx, p, 0.1, 0.14, 0.8, 0.72, 0, 22, '#cbd5e1', '#e2e8f0', '#94a3b8', '#334155');
+        drawPitchedRoof(ctx, p, 0.1, 0.14, 0.8, 0.34, 22, 10, '#3b82f6', '#2563eb', '#1e40af');
+        drawPitchedRoof(ctx, p, 0.1, 0.52, 0.8, 0.34, 22, 10, '#3b82f6', '#2563eb', '#1e40af');
+      } else if (variant % 4 === 2) {
+        // Mẫu C: Tổ hợp bồn chứa / Silo xi măng xám bạc
+        drawIsoBox(ctx, p, 0.12, 0.42, 0.76, 0.44, 0, 20, '#94a3b8', '#cbd5e1', '#64748b', '#334155');
+        drawIsoBox(ctx, p, 0.18, 0.16, 0.26, 0.26, 0, 44, '#f8fafc', '#cbd5e1', '#94a3b8', '#475569');
+        drawIsoBox(ctx, p, 0.52, 0.16, 0.26, 0.26, 0, 38, '#f8fafc', '#cbd5e1', '#94a3b8', '#475569');
+      } else {
+        // Mẫu D: Nhà máy công nghệ cao mái trắng lắp pin mặt trời
+        drawIsoBox(ctx, p, 0.1, 0.12, 0.8, 0.76, 0, 24, '#f8fafc', '#e2e8f0', '#cbd5e1', '#475569');
+        drawIsoBox(ctx, p, 0.16, 0.18, 0.32, 0.58, 24, 27, '#1d4ed8', '#1e40af', '#0f172a');
+        drawIsoBox(ctx, p, 0.54, 0.18, 0.3, 0.58, 24, 27, '#0284c7', '#0369a1', '#0f172a');
+      }
       break;
     }
 
@@ -1130,8 +1262,11 @@ function drawSpriteContent(
   }
 }
 
-export function getStructureSprite(defId: string): CachedSprite {
-  const existing = spriteCache.get(defId);
+export function getStructureSprite(defId: string, variantKey = 0): CachedSprite {
+  const variantCount = getZoneVariantCount(defId);
+  const variant = variantCount > 1 ? Math.abs(Math.trunc(variantKey)) % variantCount : 0;
+  const cacheKey = variantCount > 1 ? `${defId}#${variant}` : defId;
+  const existing = spriteCache.get(cacheKey);
   if (existing) return existing;
 
   const def = getStructureDefinition(defId);
@@ -1147,7 +1282,7 @@ export function getStructureSprite(defId: string): CachedSprite {
           defId === 'city_hall_vn'
         ? 95
         : defId === 'zone_res_3' || defId === 'zone_com_3' || defId === 'zone_ind_3'
-          ? 88
+          ? 92
           : Math.max(w, h) === 2
             ? 78
             : 62;
@@ -1169,7 +1304,7 @@ export function getStructureSprite(defId: string): CachedSprite {
   if (ctx) {
     ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
     const projector = createIsoProjector(originX, originY);
-    drawSpriteContent(ctx, defId, w, h, projector);
+    drawSpriteContent(ctx, defId, w, h, projector, variant);
   }
 
   const sprite: CachedSprite = {
@@ -1179,7 +1314,7 @@ export function getStructureSprite(defId: string): CachedSprite {
     anchorX,
     anchorY,
   };
-  spriteCache.set(defId, sprite);
+  spriteCache.set(cacheKey, sprite);
   return sprite;
 }
 
