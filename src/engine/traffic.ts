@@ -243,7 +243,15 @@ export function updateTrafficLoadFromVehicles(
   const size = tiles.length;
   const weatherType: WeatherType = region.weather?.current ?? 'sunny';
   const weatherCongestionMult =
-    weatherType === 'storm' ? 1.35 : weatherType === 'rain' ? 1.18 : 1.0;
+    weatherType === 'storm' ? 1.3 : weatherType === 'rain' ? 1.15 : 1.0;
+
+  // Count vehicle weight per road tile for a subtle live nudge without strobe spikes.
+  const vehicleWeight = new Float32Array(size * size);
+  for (const v of vehicles) {
+    if (v.tileX >= 0 && v.tileX < size && v.tileY >= 0 && v.tileY < size) {
+      vehicleWeight[v.tileY * size + v.tileX] += VEHICLE_SPECS[v.type].trafficWeight;
+    }
+  }
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -254,36 +262,64 @@ export function updateTrafficLoadFromVehicles(
         }
         continue;
       }
-      // Gentle decay of previous load so cleared roads turn green smoothly
-      tile.trafficLoad = (tile.trafficLoad ?? 0) * 0.65;
-    }
-  }
 
-  for (const v of vehicles) {
-    const spec = VEHICLE_SPECS[v.type];
-    const cur = tiles[v.tileY]?.[v.tileX];
-    if (cur?.road) {
+      // Measure stable local traffic pressure: nearby buildings (radius 2) + intersection degree.
+      let nearbyLoad = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+          const neighbor = tiles[ny][nx];
+          if (neighbor.structureAnchor) {
+            const dist = Math.abs(dx) + Math.abs(dy);
+            const weight = dist <= 1 ? 6.5 : 2.6;
+            const st = region.structures[`${neighbor.structureAnchor.x},${neighbor.structureAnchor.y}`];
+            const levelMult = st?.level ? 0.75 + st.level * 0.35 : 1.0;
+            nearbyLoad += weight * levelMult;
+          }
+        }
+      }
+
+      let roadNeighbors = 0;
+      if (tiles[y - 1]?.[x]?.road) roadNeighbors += 1;
+      if (tiles[y + 1]?.[x]?.road) roadNeighbors += 1;
+      if (tiles[y]?.[x - 1]?.road) roadNeighbors += 1;
+      if (tiles[y]?.[x + 1]?.road) roadNeighbors += 1;
+      const intersectionBonus = roadNeighbors >= 4 ? 14 : roadNeighbors === 3 ? 7 : 0;
+
       const floodMult =
-        cur.waterAccumulation >= SEVERE_FLOOD_THRESHOLD
-          ? 1.5
-          : cur.waterAccumulation >= FLOOD_THRESHOLD
-            ? 1.25
+        tile.waterAccumulation >= SEVERE_FLOOD_THRESHOLD
+          ? 1.45
+          : tile.waterAccumulation >= FLOOD_THRESHOLD
+            ? 1.22
             : 1.0;
+
       const laneCap =
-        cur.road.type === 'expressway'
-          ? 0.45
-          : cur.road.type === 'highway'
-            ? 0.55
-            : cur.road.type === 'boulevard'
-              ? 0.7
-              : cur.road.type === 'asphalt'
-                ? 0.85
-                : 1.05;
-      cur.trafficLoad = clamp(
-        (cur.trafficLoad ?? 0) + spec.trafficWeight * 0.48 * weatherCongestionMult * floodMult * laneCap,
+        tile.road.type === 'expressway'
+          ? 0.42
+          : tile.road.type === 'highway'
+            ? 0.52
+            : tile.road.type === 'boulevard'
+              ? 0.66
+              : tile.road.type === 'asphalt'
+                ? 0.88
+                : 1.12;
+
+      const liveNudge = Math.min(8, vehicleWeight[y * size + x] * 0.45);
+      const targetLoad = clamp(
+        (nearbyLoad + intersectionBonus + liveNudge) *
+          weatherCongestionMult *
+          floodMult *
+          laneCap,
         0,
         100,
       );
+
+      // Gentle exponential smoothing keeps congested red segments steady in place.
+      const prev = tile.trafficLoad ?? 0;
+      const blended = prev === 0 ? targetLoad * 0.35 : prev * 0.92 + targetLoad * 0.08;
+      tile.trafficLoad = clamp(Math.round(blended * 100) / 100, 0, 100);
     }
   }
 }
