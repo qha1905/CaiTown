@@ -34,6 +34,7 @@ interface GameHudProps {
   onBackToSelector: () => void;
   onOpenProgression: () => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
   onRepairAll: () => void;
 }
 
@@ -80,6 +81,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onBackToSelector,
   onOpenProgression,
   onOpenSettings,
+  onOpenGuide,
   onRepairAll,
 }) => {
   const biome = getBiomeDefinition(region.biome);
@@ -268,6 +270,14 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <span className="hidden xl:inline">{getDayNightModeLabel(dayNightMode)}</span>
               </button>
               <div className="mx-0.5 h-5 w-px bg-white/15" />
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-sm font-bold text-amber-200 transition hover:bg-white/15 hover:text-amber-100"
+                title="Hướng dẫn người chơi mới"
+              >
+                ?
+              </button>
               <button
                 type="button"
                 onClick={onOpenSettings}

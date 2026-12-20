@@ -18,6 +18,9 @@ interface BuildMenuProps {
   budget: number;
   cityTier: CityTier;
   activeTool: ToolSelection;
+  newlyUnlockedIds: string[];
+  openSignal?: number;
+  onAcknowledgeUnlock: (id: string) => void;
   onSelectTool: (tool: ToolSelection) => void;
 }
 
@@ -63,10 +66,50 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
   budget,
   cityTier,
   activeTool,
+  newlyUnlockedIds,
+  openSignal,
+  onAcknowledgeUnlock,
   onSelectTool,
 }) => {
   const [menuOpen, setMenuOpen] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<BuildCategoryId | null>(null);
+
+  const newUnlockSet = useMemo(() => new Set(newlyUnlockedIds), [newlyUnlockedIds]);
+
+  const newCountByCategory = useMemo(() => {
+    const counts: Record<BuildCategoryId, number> = {
+      traffic: 0,
+      zone: 0,
+      utility: 0,
+      service: 0,
+      landmark: 0,
+    };
+    for (const road of ROAD_DEFINITIONS) {
+      if (newUnlockSet.has(road.id) && road.unlockTier <= cityTier) {
+        counts.traffic += 1;
+      }
+    }
+    for (const cat of ['utility', 'service', 'landmark'] as const) {
+      for (const st of getStructuresByCategory(cat)) {
+        if (newUnlockSet.has(st.id) && st.unlockTier <= cityTier) {
+          counts[cat] += 1;
+        }
+      }
+    }
+    return counts;
+  }, [newUnlockSet, cityTier]);
+
+  const totalNewUnlocks =
+    newCountByCategory.traffic +
+    newCountByCategory.utility +
+    newCountByCategory.service +
+    newCountByCategory.landmark;
+
+  useEffect(() => {
+    if (openSignal && openSignal > 0) {
+      setMenuOpen(true);
+    }
+  }, [openSignal]);
 
   const activeCategoryDef = useMemo(
     () => BUILD_CATEGORIES.find((c) => c.id === selectedCategory) ?? null,
@@ -119,14 +162,23 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
         <button
           type="button"
           onClick={handleToggleBuildMenu}
-          title="Menu Xây dựng"
-          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border text-lg shadow-xl backdrop-blur-md transition ${
+          title={
+            totalNewUnlocks > 0
+              ? `Menu Xây dựng (${totalNewUnlocks} công trình mới mở khóa)`
+              : 'Menu Xây dựng'
+          }
+          className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border text-lg shadow-xl backdrop-blur-md transition ${
             menuOpen
               ? 'border-amber-300/80 bg-amber-500/90 text-slate-950'
               : 'border-white/20 bg-slate-900/80 text-white hover:bg-slate-800/90'
           }`}
         >
           🏗️
+          {totalNewUnlocks > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-black text-slate-950 shadow ring-2 ring-slate-950 animate-pulse">
+              {totalNewUnlocks}
+            </span>
+          )}
         </button>
 
         <button
@@ -223,25 +275,37 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
             {/* Category List (Level 1) */}
             {selectedCategory === null && (
               <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-5">
-                {BUILD_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className="group flex cursor-pointer flex-col items-start rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition hover:border-amber-300/60 hover:bg-white/10"
-                  >
-                    <span
-                      className="mb-1.5 inline-block h-2 w-8 rounded-full"
-                      style={{ backgroundColor: cat.accent }}
-                    />
-                    <span className="text-xs font-bold text-white group-hover:text-amber-300">
-                      {cat.name}
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-sky-100/65">
-                      {cat.description}
-                    </span>
-                  </button>
-                ))}
+                {BUILD_CATEGORIES.map((cat) => {
+                  const newCount = newCountByCategory[cat.id];
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`group relative flex cursor-pointer flex-col items-start rounded-xl border p-2.5 text-left transition ${
+                        newCount > 0
+                          ? 'border-amber-300/80 bg-amber-500/15 shadow-lg shadow-amber-500/10 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                          : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                      }`}
+                    >
+                      {newCount > 0 && (
+                        <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                          MỚI ({newCount})
+                        </span>
+                      )}
+                      <span
+                        className="mb-1.5 inline-block h-2 w-8 rounded-full"
+                        style={{ backgroundColor: cat.accent }}
+                      />
+                      <span className="text-xs font-bold text-white group-hover:text-amber-300">
+                        {cat.name}
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-sky-100/65">
+                        {cat.description}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -250,6 +314,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               <div className="flex gap-2 overflow-x-auto p-3">
                 {ROAD_DEFINITIONS.map((road) => {
                   const locked = road.unlockTier > cityTier;
+                  const isNew = !locked && newUnlockSet.has(road.id);
                   const reqText = locked
                     ? getUnlockRequirementText(road.unlockTier)
                     : '';
@@ -270,6 +335,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       }
                       onClick={() => {
                         if (locked) return;
+                        if (isNew) onAcknowledgeUnlock(road.id);
                         onSelectTool({ kind: 'road', roadType: road.id });
                       }}
                       className={`relative flex w-36 shrink-0 flex-col rounded-xl border p-2.5 text-left transition ${
@@ -277,7 +343,9 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
                           : selected
                             ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
-                            : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
+                            : isNew
+                              ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
+                              : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
                       }`}
                     >
                       {locked && (
@@ -286,6 +354,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           title={`Mở khóa ở ${reqText}`}
                         >
                           🔒 C{road.unlockTier}
+                        </span>
+                      )}
+                      {isNew && (
+                        <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                          MỚI
                         </span>
                       )}
                       <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-white/10 bg-slate-950/40">
@@ -405,6 +478,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               <div className="flex gap-2 overflow-x-auto p-3">
                 {getStructuresByCategory(selectedCategory).map((st) => {
                   const locked = st.unlockTier > cityTier;
+                  const isNew = !locked && newUnlockSet.has(st.id);
                   const reqText = locked
                     ? getUnlockRequirementText(st.unlockTier)
                     : '';
@@ -425,6 +499,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       }
                       onClick={() => {
                         if (locked) return;
+                        if (isNew) onAcknowledgeUnlock(st.id);
                         onSelectTool({ kind: 'structure', defId: st.id });
                       }}
                       className={`relative flex w-40 shrink-0 flex-col items-start rounded-xl border p-2 text-left transition ${
@@ -432,7 +507,9 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
                           : selected
                             ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
-                            : 'cursor-pointer border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                            : isNew
+                              ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
+                              : 'cursor-pointer border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
                       }`}
                     >
                       {locked && (
@@ -441,6 +518,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           title={`Mở khóa ở ${reqText}`}
                         >
                           🔒 C{st.unlockTier}
+                        </span>
+                      )}
+                      {isNew && (
+                        <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                          MỚI
                         </span>
                       )}
                       <div className="flex w-full items-center justify-between gap-1">

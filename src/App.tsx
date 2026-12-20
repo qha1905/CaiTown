@@ -6,6 +6,7 @@ import { GameHud } from './components/GameHud';
 import { HeatmapBar } from './components/HeatmapBar';
 import { LevelUpModal } from './components/LevelUpModal';
 import { type CameraViewportSnapshot } from './components/Minimap';
+import { OnboardingGuide } from './components/OnboardingGuide';
 import { ProgressionModal } from './components/ProgressionModal';
 import { QuickEditMenu } from './components/QuickEditMenu';
 import { RegionSelector } from './components/RegionSelector';
@@ -15,6 +16,29 @@ import { GAME_CONFIG } from './config/gameConfig';
 import { soundEngine } from './engine/soundEngine';
 import { useGameStore } from './store/useGameStore';
 import type { Tile } from './types/city';
+
+const ONBOARDING_SEEN_KEY = 'caitown_onboarding_seen_v1';
+const NEW_UNLOCKS_PREFIX = 'caitown_new_unlocks_';
+const STARTER_HIGHLIGHT_IDS = ['dirt', 'concrete', 'power_substation', 'water_tower'];
+
+function readNewUnlocks(regionId: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(`${NEW_UNLOCKS_PREFIX}${regionId}`);
+    if (raw === null) return STARTER_HIGHLIGHT_IDS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeNewUnlocks(regionId: string, ids: string[]): void {
+  try {
+    window.localStorage.setItem(`${NEW_UNLOCKS_PREFIX}${regionId}`, JSON.stringify(ids));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export const App: React.FC = () => {
   const {
@@ -68,6 +92,60 @@ export const App: React.FC = () => {
   const [zoom, setZoom] = useState<number>(GAME_CONFIG.defaultZoom);
   const [hoveredTile, setHoveredTile] = useState<Tile | null>(null);
   const [showProgressionModal, setShowProgressionModal] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [buildMenuOpenSignal, setBuildMenuOpenSignal] = useState(0);
+  const [newlyUnlockedIds, setNewlyUnlockedIds] = useState<string[]>([]);
+
+  // Show first-time onboarding guide once per browser profile when entering a region
+  useEffect(() => {
+    if (!activeRegionId) return;
+    try {
+      if (window.localStorage.getItem(ONBOARDING_SEEN_KEY) !== '1') {
+        setShowGuide(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const stored = readNewUnlocks(activeRegionId);
+    setNewlyUnlockedIds(stored);
+    writeNewUnlocks(activeRegionId, stored);
+  }, [activeRegionId]);
+
+  // Highlight all newly unlocked items whenever the player levels up
+  useEffect(() => {
+    if (!activeRegionId || !levelUpEvent) return;
+    const added = levelUpEvent.unlockedItems.map((item) => item.id);
+    if (added.length === 0) return;
+    setNewlyUnlockedIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...added]));
+      writeNewUnlocks(activeRegionId, merged);
+      return merged;
+    });
+  }, [activeRegionId, levelUpEvent]);
+
+  const handleAcknowledgeUnlock = (id: string) => {
+    if (!activeRegionId) return;
+    setNewlyUnlockedIds((prev) => {
+      if (!prev.includes(id)) return prev;
+      const next = prev.filter((item) => item !== id);
+      writeNewUnlocks(activeRegionId, next);
+      return next;
+    });
+  };
+
+  const handleCloseGuide = () => {
+    setShowGuide(false);
+    try {
+      window.localStorage.setItem(ONBOARDING_SEEN_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleStartBuildingFromGuide = () => {
+    handleCloseGuide();
+    setBuildMenuOpenSignal((n) => n + 1);
+  };
 
   useEffect(() => {
     if (!lastFeedback) return;
@@ -193,6 +271,7 @@ export const App: React.FC = () => {
         onBackToSelector={returnToRegionSelector}
         onOpenProgression={() => setShowProgressionModal(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenGuide={() => setShowGuide(true)}
         onRepairAll={repairAllDamaged}
       />
       <HeatmapBar
@@ -208,8 +287,19 @@ export const App: React.FC = () => {
         budget={activeRegion.budget}
         cityTier={activeRegion.tier ?? 1}
         activeTool={activeTool}
+        newlyUnlockedIds={newlyUnlockedIds}
+        openSignal={buildMenuOpenSignal}
+        onAcknowledgeUnlock={handleAcknowledgeUnlock}
         onSelectTool={setActiveTool}
       />
+
+      {showGuide && (
+        <OnboardingGuide
+          regionName={activeRegion.name}
+          onStartBuilding={handleStartBuildingFromGuide}
+          onClose={handleCloseGuide}
+        />
+      )}
 
       {showProgressionModal && (
         <ProgressionModal
