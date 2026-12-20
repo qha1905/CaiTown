@@ -413,6 +413,43 @@ export function canZoneGrowOrUpgrade(
   return true;
 }
 
+function getZoneClusterSize(
+  tiles: Tile[][],
+  startX: number,
+  startY: number,
+  zone: ZoneType,
+  cap = 24,
+): number {
+  const height = tiles.length;
+  const width = tiles[0]?.length ?? 0;
+  const visited = new Set<string>();
+  const queue: Array<[number, number]> = [[startX, startY]];
+  visited.add(`${startX},${startY}`);
+
+  let count = 0;
+  while (queue.length > 0 && count < cap) {
+    const [x, y] = queue.shift()!;
+    count += 1;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const nKey = `${nx},${ny}`;
+      if (visited.has(nKey)) continue;
+      if (tiles[ny]?.[nx]?.zone === zone) {
+        visited.add(nKey);
+        queue.push([nx, ny]);
+      }
+    }
+  }
+  return count;
+}
+
 /**
  * Grows eligible empty zones to level 1 and upgrades existing zone buildings
  * up to level 3 when road, power, water, and RCI demand are satisfied.
@@ -422,6 +459,7 @@ export function stepZoneGrowth(
   options?: { maxChanges?: number; rng?: () => number },
 ): number {
   const maxChanges = options?.maxChanges ?? 6;
+  const useClusterDensity = !options?.rng;
   const rng = options?.rng ?? Math.random;
 
   recomputeUtilitiesAndServices(region);
@@ -473,8 +511,25 @@ export function stepZoneGrowth(
       const key = anchorKey(tile.structureAnchor.x, tile.structureAnchor.y);
       const st = region.structures[key];
       if (!st || st.isManual) continue;
-      const nextLevel = clamp((st.level ?? 1) + 1, 1, 3) as 1 | 2 | 3;
+      const currentLevel = st.level ?? 1;
+      const nextLevel = clamp(currentLevel + 1, 1, 3) as 1 | 2 | 3;
       if (nextLevel !== st.level) {
+        if (useClusterDensity) {
+          const clusterSize = getZoneClusterSize(region.tiles, tile.x, tile.y, zone);
+          const upgradeChance =
+            clusterSize <= 4
+              ? currentLevel === 1
+                ? 0.22
+                : 0.1
+              : clusterSize <= 11
+                ? currentLevel === 1
+                  ? 0.65
+                  : 0.3
+                : currentLevel === 1
+                  ? 0.92
+                  : 0.82;
+          if (rng() > upgradeChance) continue;
+        }
         st.level = nextLevel;
         st.defId = getZoneBuildingDefId(zone, nextLevel);
         changed += 1;
