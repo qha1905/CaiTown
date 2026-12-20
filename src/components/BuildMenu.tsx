@@ -96,6 +96,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
   const [serviceGroup, setServiceGroup] = useState<
     'fire' | 'education' | 'health' | 'police' | 'park' | null
   >(null);
+  const [utilityGroup, setUtilityGroup] = useState<'power' | 'water' | 'waste' | null>(null);
 
   useEffect(() => {
     onMenuStateChange?.(menuOpen, selectedCategory);
@@ -182,6 +183,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
           setTrafficGroup(null);
         } else if (selectedCategory === 'service' && serviceGroup !== null) {
           setServiceGroup(null);
+        } else if (selectedCategory === 'utility' && utilityGroup !== null) {
+          setUtilityGroup(null);
         } else if (selectedCategory !== null) {
           setSelectedCategory(null);
         } else if (menuOpen) {
@@ -191,7 +194,15 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTool.kind, menuOpen, onSelectTool, selectedCategory, trafficGroup, serviceGroup]);
+  }, [
+    activeTool.kind,
+    menuOpen,
+    onSelectTool,
+    selectedCategory,
+    trafficGroup,
+    serviceGroup,
+    utilityGroup,
+  ]);
 
   const handleToggleBuildMenu = () => {
     setMenuOpen((prev) => !prev);
@@ -287,9 +298,12 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                         setTrafficGroup(null);
                       } else if (selectedCategory === 'service' && serviceGroup !== null) {
                         setServiceGroup(null);
+                      } else if (selectedCategory === 'utility' && utilityGroup !== null) {
+                        setUtilityGroup(null);
                       } else {
                         setTrafficGroup(null);
                         setServiceGroup(null);
+                        setUtilityGroup(null);
                         setSelectedCategory(null);
                       }
                     }}
@@ -306,6 +320,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                   onClick={() => {
                     setTrafficGroup(null);
                     setServiceGroup(null);
+                    setUtilityGroup(null);
                     setSelectedCategory(null);
                   }}
                   className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
@@ -324,6 +339,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       onClick={() => {
                         setTrafficGroup(null);
                         setServiceGroup(null);
+                        setUtilityGroup(null);
                         onSelectTool({ kind: 'none' });
                       }}
                       className="cursor-pointer rounded-md px-2 py-0.5 font-semibold text-amber-300 hover:bg-white/10"
@@ -353,6 +369,18 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                             : serviceGroup === 'police'
                               ? 'Công an'
                               : 'Công viên & Chợ'}
+                    </span>
+                  </>
+                )}
+                {selectedCategory === 'utility' && utilityGroup !== null && (
+                  <>
+                    <span className="text-white/35">›</span>
+                    <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-200">
+                      {utilityGroup === 'power'
+                        ? 'Điện'
+                        : utilityGroup === 'water'
+                          ? 'Nước & Chống ngập'
+                          : 'Xử lý chất thải'}
                     </span>
                   </>
                 )}
@@ -779,46 +807,127 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               selectedCategory === 'service' ||
               selectedCategory === 'landmark') && (
               <div className="flex max-h-[42vh] flex-wrap gap-2 overflow-y-auto p-3">
-                {selectedCategory === 'utility' && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => chooseTool({ kind: 'power_line' })}
-                      title="Kéo dây điện trên không từ trạm điện ra khu dân cư xa (tự hiện vùng phủ điện)"
-                      className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
-                        activeTool.kind === 'power_line'
-                          ? 'border-amber-300 bg-amber-400/25 shadow-lg shadow-amber-500/15'
-                          : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="mb-1.5 flex h-12 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-950/40 text-xl">
-                        ⚡
-                      </div>
-                      <span className="truncate text-xs font-bold text-white">Dây điện</span>
-                      <span className="mt-0.5 text-[11px] font-semibold text-amber-300">
-                        15 VNĐ/ô · kéo thẳng
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => chooseTool({ kind: 'water_pipe' })}
-                      title="Đặt ống nước ngầm dưới đất/đường để dẫn nước từ Tháp nước ra xa (ẩn nhà & hiện vùng phủ nước)"
-                      className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
-                        activeTool.kind === 'water_pipe'
-                          ? 'border-sky-300 bg-sky-400/25 shadow-lg shadow-sky-500/15'
-                          : 'border-white/10 bg-white/5 hover:border-sky-300/60 hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="mb-1.5 flex h-12 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/40 text-xl">
-                        🚰
-                      </div>
-                      <span className="truncate text-xs font-bold text-white">Ống nước ngầm</span>
-                      <span className="mt-0.5 text-[11px] font-semibold text-sky-300">
-                        15 VNĐ/ô · kéo thẳng
-                      </span>
-                    </button>
-                  </>
+                {selectedCategory === 'utility' && utilityGroup === null && (() => {
+                  const utilityDefs = getStructuresByCategory('utility');
+                  const groups: Array<{
+                    id: 'power' | 'water' | 'waste';
+                    icon: string;
+                    label: string;
+                    desc: string;
+                    extraCount: number;
+                    tutItemId?: string;
+                    match: (id: string) => boolean;
+                  }> = [
+                    {
+                      id: 'power',
+                      icon: '⚡',
+                      label: 'Điện',
+                      desc: 'Dây điện, Trạm biến áp & Điện mặt trời',
+                      extraCount: 1,
+                      tutItemId: 'power_substation',
+                      match: (id) => id.includes('power') || id.includes('solar'),
+                    },
+                    {
+                      id: 'water',
+                      icon: '💧',
+                      label: 'Nước & Chống ngập',
+                      desc: 'Ống nước ngầm, Tháp nước, Trạm bơm & Hồ điều hòa',
+                      extraCount: 1,
+                      tutItemId: 'water_tower',
+                      match: (id) =>
+                        id.includes('water') || id.includes('pump') || id.includes('lake'),
+                    },
+                    {
+                      id: 'waste',
+                      icon: '♻️',
+                      label: 'Xử lý chất thải',
+                      desc: 'Trạm xử lý rác thải đô thị',
+                      extraCount: 0,
+                      match: (id) => id.includes('waste'),
+                    },
+                  ];
+                  return groups.map((grp) => {
+                    const items = utilityDefs.filter((s) => grp.match(s.id));
+                    const newCount = items.filter(
+                      (s) => s.unlockTier <= cityTier && newUnlockSet.has(s.id),
+                    ).length;
+                    const isTutTarget =
+                      grp.tutItemId !== undefined && tutorialHighlight?.itemId === grp.tutItemId;
+                    const totalItems = items.length + grp.extraCount;
+                    return (
+                      <button
+                        key={grp.id}
+                        type="button"
+                        onClick={() => setUtilityGroup(grp.id)}
+                        className={`relative flex w-44 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          isTutTarget
+                            ? 'border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
+                            : newCount > 0
+                              ? 'border-amber-300/80 bg-amber-500/15 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                              : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        {isTutTarget ? (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-bounce">
+                            CHỌN ▼
+                          </span>
+                        ) : newCount > 0 && (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                            MỚI ({newCount})
+                          </span>
+                        )}
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-white/10 bg-slate-950/40 text-xl">
+                          {grp.icon}
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          {grp.label}
+                        </span>
+                        <span className="mt-0.5 text-[10px] text-sky-100/70">
+                          {totalItems} mục · {grp.desc}
+                        </span>
+                      </button>
+                    );
+                  });
+                })()}
+                {selectedCategory === 'utility' && utilityGroup === 'power' && (
+                  <button
+                    type="button"
+                    onClick={() => chooseTool({ kind: 'power_line' })}
+                    title="Kéo dây điện trên không từ trạm điện ra khu dân cư xa (tự hiện vùng phủ điện)"
+                    className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                      activeTool.kind === 'power_line'
+                        ? 'border-amber-300 bg-amber-400/25 shadow-lg shadow-amber-500/15'
+                        : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                    }`}
+                  >
+                    <div className="mb-1.5 flex h-12 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-950/40 text-xl">
+                      ⚡
+                    </div>
+                    <span className="truncate text-xs font-bold text-white">Dây điện</span>
+                    <span className="mt-0.5 text-[11px] font-semibold text-amber-300">
+                      15 VNĐ/ô · kéo thẳng
+                    </span>
+                  </button>
+                )}
+                {selectedCategory === 'utility' && utilityGroup === 'water' && (
+                  <button
+                    type="button"
+                    onClick={() => chooseTool({ kind: 'water_pipe' })}
+                    title="Đặt ống nước ngầm dưới đất/đường để dẫn nước từ Tháp nước ra xa (ẩn nhà & hiện vùng phủ nước)"
+                    className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                      activeTool.kind === 'water_pipe'
+                        ? 'border-sky-300 bg-sky-400/25 shadow-lg shadow-sky-500/15'
+                        : 'border-white/10 bg-white/5 hover:border-sky-300/60 hover:bg-white/10'
+                    }`}
+                  >
+                    <div className="mb-1.5 flex h-12 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/40 text-xl">
+                      🚰
+                    </div>
+                    <span className="truncate text-xs font-bold text-white">Ống nước ngầm</span>
+                    <span className="mt-0.5 text-[11px] font-semibold text-sky-300">
+                      15 VNĐ/ô · kéo thẳng
+                    </span>
+                  </button>
                 )}
                 {selectedCategory === 'service' && serviceGroup === null && (() => {
                   const serviceDefs = getStructuresByCategory('service');
@@ -903,8 +1012,20 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                   });
                 })()}
                 {(selectedCategory !== 'service' || serviceGroup !== null) &&
+                  (selectedCategory !== 'utility' || utilityGroup !== null) &&
                   getStructuresByCategory(selectedCategory)
                     .filter((st) => {
+                      if (selectedCategory === 'utility' && utilityGroup) {
+                        if (utilityGroup === 'power')
+                          return st.id.includes('power') || st.id.includes('solar');
+                        if (utilityGroup === 'water')
+                          return (
+                            st.id.includes('water') ||
+                            st.id.includes('pump') ||
+                            st.id.includes('lake')
+                          );
+                        return st.id.includes('waste');
+                      }
                       if (selectedCategory !== 'service' || !serviceGroup) return true;
                       if (serviceGroup === 'fire') return st.id.includes('fire');
                       if (serviceGroup === 'education')
