@@ -1430,6 +1430,176 @@ export function renderTerrain(
     }
   }
 
+  // Cable-stayed bridge pylons & fan cables (kiểu Cầu Mỹ Thuận) for major rivers (span >= 5 tiles)
+  if (camera.zoom >= 0.42) {
+    const zoom = camera.zoom;
+    const deckLift = ELEV_STEP * zoom * 0.85;
+    const glow = lighting?.glowIntensity ?? 0;
+
+    const drawCableBridgeSpan = (
+      x0: number,
+      y0: number,
+      dx: number,
+      dy: number,
+      length: number,
+    ) => {
+      if (length < 5) return;
+      const deckPt = (idx: number) => {
+        const tx = x0 + dx * idx;
+        const ty = y0 + dy * idx;
+        const s = gridToScreen(tx, ty, -0.18, camera);
+        return { x: s.x, y: s.y - deckLift };
+      };
+
+      // Perpendicular offset in screen space so twin pylon legs straddle the bridge width cleanly
+      const pStart = deckPt(0);
+      const pEnd = deckPt(length - 1);
+      const vLen = Math.hypot(pEnd.x - pStart.x, pEnd.y - pStart.y) || 1;
+      const perpX = -(pEnd.y - pStart.y) / vLen;
+      const perpY = (pEnd.x - pStart.x) / vLen;
+      const halfSpread = 8.5 * zoom;
+      const towerH = (length >= 8 ? 64 : 52) * zoom;
+
+      const towerIndices =
+        length >= 8
+          ? [Math.round((length - 1) * 0.28), Math.round((length - 1) * 0.72)]
+          : [Math.round((length - 1) * 0.5)];
+
+      ctx.save();
+      for (const tIdx of towerIndices) {
+        const base = deckPt(tIdx);
+        const legLBase = { x: base.x - perpX * halfSpread, y: base.y - perpY * halfSpread };
+        const legRBase = { x: base.x + perpX * halfSpread, y: base.y + perpY * halfSpread };
+        const legLTop = { x: base.x - perpX * halfSpread * 0.72, y: base.y - perpY * halfSpread * 0.72 - towerH };
+        const legRTop = { x: base.x + perpX * halfSpread * 0.72, y: base.y + perpY * halfSpread * 0.72 - towerH };
+
+        // Fan-shaped stay cables (both directions along the bridge span)
+        const reach = length >= 8 ? Math.max(2.2, length * 0.34) : length * 0.48;
+        const cableCount = 7;
+        ctx.strokeStyle =
+          glow > 0.12
+            ? `rgba(224, 242, 254, ${(0.55 + glow * 0.35).toFixed(2)})`
+            : 'rgba(241, 245, 249, 0.78)';
+        ctx.lineWidth = Math.max(0.65, 0.9 * zoom);
+        for (const side of [-1, 1] as const) {
+          for (let c = 1; c <= cableCount; c++) {
+            const frac = c / cableCount;
+            const deckPos = deckPt(tIdx + side * frac * reach);
+            const anchorOffX = perpX * halfSpread * 0.72;
+            const anchorOffY = perpY * halfSpread * 0.72;
+            const cableTopY = towerH * (0.58 + 0.38 * frac);
+            // Left fan
+            ctx.beginPath();
+            ctx.moveTo(base.x - anchorOffX, base.y - anchorOffY - cableTopY);
+            ctx.lineTo(deckPos.x - perpX * halfSpread * 0.78, deckPos.y - perpY * halfSpread * 0.78);
+            ctx.stroke();
+            // Right fan
+            ctx.beginPath();
+            ctx.moveTo(base.x + anchorOffX, base.y + anchorOffY - cableTopY);
+            ctx.lineTo(deckPos.x + perpX * halfSpread * 0.78, deckPos.y + perpY * halfSpread * 0.78);
+            ctx.stroke();
+          }
+        }
+
+        // Nighttime white/blue tower spotlight glow
+        if (glow > 0.1) {
+          const halo = ctx.createRadialGradient(
+            base.x,
+            base.y - towerH * 0.65,
+            2,
+            base.x,
+            base.y - towerH * 0.65,
+            towerH * 0.75,
+          );
+          halo.addColorStop(0, `rgba(224, 242, 254, ${(0.32 * glow).toFixed(2)})`);
+          halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(base.x, base.y - towerH * 0.65, towerH * 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Concrete piers going down into river
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = Math.max(2, 3.6 * zoom);
+        ctx.beginPath();
+        ctx.moveTo(legLBase.x, legLBase.y);
+        ctx.lineTo(legLBase.x, legLBase.y + deckLift + 4 * zoom);
+        ctx.moveTo(legRBase.x, legRBase.y);
+        ctx.lineTo(legRBase.x, legRBase.y + deckLift + 4 * zoom);
+        ctx.stroke();
+
+        // White tapered H-pylon legs
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(2, 3.4 * zoom);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(legLBase.x, legLBase.y);
+        ctx.lineTo(legLTop.x, legLTop.y);
+        ctx.moveTo(legRBase.x, legRBase.y);
+        ctx.lineTo(legRTop.x, legRTop.y);
+        ctx.stroke();
+
+        // Two horizontal crossbeams forming the unmistakable Mỹ Thuận H-tower
+        for (const r of [0.36, 0.78]) {
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = Math.max(1.5, 2.6 * zoom);
+          ctx.beginPath();
+          ctx.moveTo(
+            legLBase.x + (legLTop.x - legLBase.x) * r,
+            legLBase.y + (legLTop.y - legLBase.y) * r,
+          );
+          ctx.lineTo(
+            legRBase.x + (legRTop.x - legRBase.x) * r,
+            legRBase.y + (legRTop.y - legRBase.y) * r,
+          );
+          ctx.stroke();
+        }
+
+        // Red aviation warning beacons on top tips
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(legLTop.x, legLTop.y, Math.max(1.4, 2.1 * zoom), 0, Math.PI * 2);
+        ctx.arc(legRTop.x, legRTop.y, Math.max(1.4, 2.1 * zoom), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const isBridgeAt = (x: number, y: number) => {
+      const t = tiles[y]?.[x];
+      return Boolean(t && t.elevation === 0 && t.road);
+    };
+
+    // Horizontal (E-W) bridge spans
+    for (let y = 0; y < size; y++) {
+      let x = 0;
+      while (x < size) {
+        if (isBridgeAt(x, y)) {
+          const startX = x;
+          while (x < size && isBridgeAt(x, y)) x++;
+          drawCableBridgeSpan(startX, y, 1, 0, x - startX);
+        } else {
+          x++;
+        }
+      }
+    }
+
+    // Vertical (N-S) bridge spans
+    for (let x = 0; x < size; x++) {
+      let y = 0;
+      while (y < size) {
+        if (isBridgeAt(x, y)) {
+          const startY = y;
+          while (y < size && isBridgeAt(x, y)) y++;
+          drawCableBridgeSpan(x, startY, 0, 1, y - startY);
+        } else {
+          y++;
+        }
+      }
+    }
+  }
+
   // Inter-city highway border portal signs on roads touching map edges
   if (camera.zoom >= 0.45) {
     const links = region.neighborLinks ?? [];
