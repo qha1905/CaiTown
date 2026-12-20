@@ -326,8 +326,12 @@ function getZoneVariantCount(defId: string): number {
     case 'zone_com_1':
       return 2;
     case 'zone_com_2':
+    case 'zone_com_2_1x2':
+    case 'zone_com_2_2x1':
       return 2;
     case 'zone_com_3':
+    case 'zone_com_3_1x3':
+    case 'zone_com_3_3x1':
       return 3;
     case 'zone_com_4':
       return 5;
@@ -955,63 +959,86 @@ function drawSpriteContent(
       break;
     }
 
-    case 'zone_com_2': {
-      // Khu thương mại 2 ô: Highlands Coffee, KFC
+    case 'zone_com_2':
+    case 'zone_com_2_1x2':
+    case 'zone_com_2_2x1': {
+      // Khu thương mại 1×2 / 2×1: Highlands Coffee, KFC (phủ trọn cả 2 ô)
       drawGroundBase(ctx, p, w, h, '#bfdbfe', '#3b82f6');
       const brands = [
         { label: 'HIGHLAND', bg: '#7f1d1d', txt: '#fef9c3', wallL: '#fffbeb', wallR: '#fde68a', roof: '#451a03', h: 32 },
         { label: 'KFC', bg: '#b91c1c', txt: '#ffffff', wallL: '#f8fafc', wallR: '#e2e8f0', roof: '#991b1b', h: 34 },
       ];
       const b = brands[variant % brands.length]!;
-      drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 0, b.h, '#e2e8f0', b.wallL, b.wallR, '#334155');
-      drawWindowGrid(ctx, p, 'left', 0.2, 0.84, 0.6, 18, b.h - 4, 3, 2, '#0ea5e9');
-      drawIsoBox(ctx, p, 0.14, 0.76, 0.72, 0.1, 11, 15, b.bg, b.bg, '#1e293b');
-      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, b.h, b.h + 3, b.roof, b.roof, '#0f172a');
-      const sp = p(0.5, 0.86, 13);
-      drawBrandSign(ctx, sp.x, sp.y - 1, 32, 8.5, b.bg, b.txt, b.label, '#ffffff');
+      const bx = 0.12;
+      const by = 0.12;
+      const bw = w - 0.24;
+      const bh = h - 0.24;
+      drawIsoBox(ctx, p, bx, by, bw, bh, 0, b.h, '#e2e8f0', b.wallL, b.wallR, '#334155');
+      drawWindowGrid(ctx, p, 'left', bx + 0.08, by + bh, bw - 0.16, 16, b.h - 4, Math.max(3, Math.round(bw * 3)), 2, '#0ea5e9');
+      drawWindowGrid(ctx, p, 'right', bx + bw, by + 0.08, bh - 0.16, 16, b.h - 4, Math.max(2, Math.round(bh * 2)), 2, '#bae6fd');
+      drawIsoBox(ctx, p, bx - 0.02, by + bh - 0.08, bw + 0.04, 0.1, 10, 14, b.bg, b.bg, '#1e293b');
+      drawIsoBox(ctx, p, bx - 0.02, by - 0.02, bw + 0.04, bh + 0.04, b.h, b.h + 3.5, b.roof, b.roof, '#0f172a');
+      const sp = p(w * 0.5, h - 0.1, b.h + 1);
+      drawBrandSign(ctx, sp.x, sp.y - 2, w > 1 || h > 1 ? 44 : 32, 10, b.bg, b.txt, b.label, '#ffffff');
       break;
     }
 
-    case 'zone_com_3': {
-      // Khu thương mại 3 ô: WinMart, GS25, Circle K
+    case 'zone_com_3':
+    case 'zone_com_3_1x3':
+    case 'zone_com_3_3x1': {
+      // Khu thương mại 1×3 / 3×1: WinMart, GS25, Circle K (phủ trọn cả 3 ô)
       drawGroundBase(ctx, p, w, h, '#bfdbfe', '#2563eb');
       const brands = [
-        { label: 'WinMart', bg: '#dc2626', txt: '#fde047', wallL: '#fef2f2', wallR: '#fecaca', roof: '#991b1b', accent: '#fde047', h: 42 },
-        { label: 'GS25', bg: '#0284c7', txt: '#ffffff', wallL: '#e0f2fe', wallR: '#bae6fd', roof: '#0369a1', accent: '#38bdf8', h: 44 },
-        { label: 'CIRCLE K', bg: '#dc2626', txt: '#ffffff', wallL: '#fff7ed', wallR: '#fed7aa', roof: '#ea580c', accent: '#f97316', h: 42 },
+        { label: 'WinMart', bg: '#dc2626', txt: '#fde047', wallL: '#fef2f2', wallR: '#fecaca', roof: '#991b1b', accent: '#fde047', h: 38 },
+        { label: 'GS25', bg: '#0284c7', txt: '#ffffff', wallL: '#e0f2fe', wallR: '#bae6fd', roof: '#0369a1', accent: '#38bdf8', h: 40 },
+        { label: 'CIRCLE K', bg: '#dc2626', txt: '#ffffff', wallL: '#fff7ed', wallR: '#fed7aa', roof: '#ea580c', accent: '#f97316', h: 38 },
       ];
       const b = brands[variant % brands.length]!;
-      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 12, '#cbd5e1', '#94a3b8', '#64748b');
-      drawIsoBox(ctx, p, 0.15, 0.15, 0.7, 0.7, 12, b.h, '#f8fafc', b.wallL, b.wallR, '#334155');
-      drawWindowGrid(ctx, p, 'left', 0.19, 0.85, 0.62, 18, b.h - 5, 3, 3, b.accent);
-      drawIsoBox(ctx, p, 0.13, 0.13, 0.74, 0.74, b.h, b.h + 4, b.roof, b.roof, '#0f172a');
-      const sp = p(0.5, 0.86, 15);
-      drawBrandSign(ctx, sp.x, sp.y - 2, 34, 9, b.bg, b.txt, b.label, '#ffffff');
+      const px = 0.1;
+      const py = 0.1;
+      const pw = w - 0.2;
+      const ph = h - 0.2;
+      drawIsoBox(ctx, p, px, py, pw, ph, 0, 10, '#cbd5e1', '#94a3b8', '#64748b');
+      drawIsoBox(ctx, p, px + 0.04, py + 0.04, pw - 0.08, ph - 0.08, 10, b.h, '#f8fafc', b.wallL, b.wallR, '#334155');
+      drawWindowGrid(ctx, p, 'left', px + 0.1, py + ph - 0.04, pw - 0.2, 16, b.h - 4, Math.max(3, Math.round(pw * 3)), 3, b.accent);
+      drawWindowGrid(ctx, p, 'right', px + pw - 0.04, py + 0.1, ph - 0.2, 16, b.h - 4, Math.max(2, Math.round(ph * 2)), 3, b.accent);
+      drawIsoBox(ctx, p, px + 0.02, py + 0.02, pw - 0.04, ph - 0.04, b.h, b.h + 4, b.roof, b.roof, '#0f172a');
+      const sp = p(w * 0.5, h - 0.08, b.h + 2);
+      drawBrandSign(ctx, sp.x, sp.y - 3, w > 1 || h > 1 ? 52 : 34, 11, b.bg, b.txt, b.label, '#ffffff');
       break;
     }
 
     case 'zone_com_4': {
-      // Khu thương mại ≥ 4 ô: Đại siêu thị / TTTM (Lotte, Vincom, GO!, Sense City, AEON Mall)
+      // Khu thương mại 2×2: Đại siêu thị / TTTM (1 tòa nhà lớn phủ trọn mảnh đất 2×2)
       drawGroundBase(ctx, p, w, h, '#dbeafe', '#1d4ed8');
       const malls = [
-        { label: 'LOTTE', bg: '#dc2626', txt: '#ffffff', bodyL: '#f8fafc', bodyR: '#e2e8f0', crown: '#b91c1c', glass: '#38bdf8', h: 66 },
+        { label: 'LOTTE', bg: '#dc2626', txt: '#ffffff', bodyL: '#f8fafc', bodyR: '#e2e8f0', crown: '#b91c1c', glass: '#38bdf8', h: 64 },
         { label: 'VINCOM', bg: '#0284c7', txt: '#fde047', bodyL: '#e0f2fe', bodyR: '#7dd3fc', crown: '#dc2626', glass: '#0ea5e9', h: 72 },
-        { label: 'GO!', bg: '#ea580c', txt: '#ffffff', bodyL: '#fff7ed', bodyR: '#fed7aa', crown: '#dc2626', glass: '#fb923c', h: 48 },
-        { label: 'SENSE', bg: '#db2777', txt: '#ffffff', bodyL: '#fdf2f8', bodyR: '#fbcfe8', crown: '#be185d', glass: '#f472b6', h: 58 },
-        { label: 'AEON', bg: '#7e22ce', txt: '#ffffff', bodyL: '#faf5ff', bodyR: '#e9d5ff', crown: '#581c87', glass: '#c084fc', h: 54 },
+        { label: 'GO!', bg: '#ea580c', txt: '#ffffff', bodyL: '#fff7ed', bodyR: '#fed7aa', crown: '#dc2626', glass: '#fb923c', h: 46 },
+        { label: 'SENSE', bg: '#db2777', txt: '#ffffff', bodyL: '#fdf2f8', bodyR: '#fbcfe8', crown: '#be185d', glass: '#f472b6', h: 56 },
+        { label: 'AEON', bg: '#7e22ce', txt: '#ffffff', bodyL: '#faf5ff', bodyR: '#e9d5ff', crown: '#581c87', glass: '#c084fc', h: 52 },
       ];
       const m = malls[variant % malls.length]!;
-      // Wide podium base
-      drawIsoBox(ctx, p, 0.08, 0.08, 0.84, 0.84, 0, 18, '#e2e8f0', '#cbd5e1', '#94a3b8', '#475569');
-      // Main tower/atrium body
-      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 18, m.h, '#f8fafc', m.bodyL, m.bodyR, '#334155');
-      drawWindowGrid(ctx, p, 'left', 0.18, 0.86, 0.64, 24, m.h - 6, 3, 4, m.glass);
-      drawWindowGrid(ctx, p, 'right', 0.86, 0.18, 0.64, 24, m.h - 6, 3, 4, m.glass);
-      // Signature crown band
-      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, m.h, m.h + 6, m.crown, m.crown, '#0f172a');
-      // Large illuminated rooftop mall signboard
-      const sp = p(0.5, 0.88, 16);
-      drawBrandSign(ctx, sp.x, sp.y - 4, 36, 10, m.bg, m.txt, m.label, '#ffffff');
+      // Grand podium spanning the full 2x2 lot
+      drawIsoBox(ctx, p, 0.1, 0.1, w - 0.2, h - 0.2, 0, 20, '#e2e8f0', '#cbd5e1', '#94a3b8', '#475569');
+      // Corner plaza trees
+      const mt1 = p(0.16, h - 0.16, 0);
+      const mt2 = p(w - 0.16, 0.16, 0);
+      drawTree(ctx, mt1.x, mt1.y, 0.65, '#15803d', '#4ade80');
+      drawTree(ctx, mt2.x, mt2.y, 0.65, '#15803d', '#4ade80');
+      // Main grand mall atrium body spanning most of the 2x2 footprint
+      const ax = 0.2;
+      const ay = 0.2;
+      const aw = w - 0.4;
+      const ah = h - 0.4;
+      drawIsoBox(ctx, p, ax, ay, aw, ah, 20, m.h, '#f8fafc', m.bodyL, m.bodyR, '#334155');
+      drawWindowGrid(ctx, p, 'left', ax + 0.1, ay + ah, aw - 0.2, 26, m.h - 6, 5, 4, m.glass);
+      drawWindowGrid(ctx, p, 'right', ax + aw, ay + 0.1, ah - 0.2, 26, m.h - 6, 5, 4, m.glass);
+      // Signature crown band across the whole roof
+      drawIsoBox(ctx, p, ax - 0.04, ay - 0.04, aw + 0.08, ah + 0.08, m.h, m.h + 7, m.crown, m.crown, '#0f172a');
+      // Giant illuminated mall signboard centered on the rooftop facade
+      const sp = p(w * 0.5, h * 0.5, m.h + 8);
+      drawBrandSign(ctx, sp.x, sp.y - 4, 58, 14, m.bg, m.txt, m.label, '#ffffff');
       break;
     }
 

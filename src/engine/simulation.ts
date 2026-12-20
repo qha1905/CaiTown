@@ -399,12 +399,8 @@ export function canZoneGrowOrUpgrade(
   const st = region.structures[key];
   if (!st || st.isManual || st.damaged) return false;
   const level = st.level ?? 1;
-  if (level >= 3) {
-    if (tile.zone === 'commercial' && st.defId === 'zone_com_3') {
-      return getZoneClusterSize(region.tiles, tile.x, tile.y, 'commercial') >= 4;
-    }
-    return false;
-  }
+  if (level >= 3) return false;
+  if (tile.zone === 'commercial') return false;
 
   // Upgrading to level 3 requires decent happiness or at least one civic service/park/landmark
   if (level === 2) {
@@ -455,6 +451,134 @@ function getZoneClusterSize(
   return count;
 }
 
+function canMergeCommercialRect(
+  region: RegionState,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): boolean {
+  const height = region.tiles.length;
+  const width = region.tiles[0]?.length ?? 0;
+  if (x + w > width || y + h > height) return false;
+
+  const targetArea = w * h;
+  let hasRoadTouch = false;
+
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      const tile = region.tiles[y + dy]?.[x + dx];
+      if (!tile || tile.zone !== 'commercial' || tile.road || tile.elevation === 0) return false;
+      if (!tile.hasPower || !tile.hasWater) return false;
+      if (hasAdjacentRoad(region.tiles, tile.x, tile.y)) hasRoadTouch = true;
+
+      if (tile.structureAnchor) {
+        const key = anchorKey(tile.structureAnchor.x, tile.structureAnchor.y);
+        const st = region.structures[key];
+        if (!st || st.isManual || st.damaged) return false;
+        // Never break apart a structure that is already equal or larger than this target lot
+        if (st.width * st.height >= targetArea) return false;
+      }
+    }
+  }
+
+  return hasRoadTouch;
+}
+
+function mergeCommercialRect(
+  region: RegionState,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  defId: string,
+  level: 1 | 2 | 3,
+): void {
+  // Remove old smaller auto structures occupying this footprint
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      const tile = region.tiles[y + dy]?.[x + dx];
+      if (!tile?.structureAnchor) continue;
+      const oldKey = anchorKey(tile.structureAnchor.x, tile.structureAnchor.y);
+      const oldSt = region.structures[oldKey];
+      if (oldSt && !oldSt.isManual) {
+        // Clear any leftover anchors referencing this removed structure
+        for (let oy = 0; oy < oldSt.height; oy++) {
+          for (let ox = 0; ox < oldSt.width; ox++) {
+            const ot = region.tiles[oldSt.originY + oy]?.[oldSt.originX + ox];
+            if (ot) ot.structureAnchor = undefined;
+          }
+        }
+        delete region.structures[oldKey];
+      }
+    }
+  }
+
+  const key = anchorKey(x, y);
+  region.structures[key] = {
+    id: `auto_${autoStructureSeq++}`,
+    defId,
+    originX: x,
+    originY: y,
+    width: w,
+    height: h,
+    paidCost: 0,
+    isManual: false,
+    level,
+  };
+
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      const tile = region.tiles[y + dy]?.[x + dx];
+      if (tile) tile.structureAnchor = { x, y };
+    }
+  }
+}
+
+function mergeCommercialZones(region: RegionState): number {
+  const height = region.tiles.length;
+  const width = region.tiles[0]?.length ?? 0;
+  let merged = 0;
+
+  // Priority 1: 2x2 Mega-malls (Lotte, Vincom, GO!, Sense City, AEON Mall)
+  for (let y = 0; y < height - 1; y++) {
+    for (let x = 0; x < width - 1; x++) {
+      if (canMergeCommercialRect(region, x, y, 2, 2)) {
+        mergeCommercialRect(region, x, y, 2, 2, 'zone_com_4', 3);
+        merged += 1;
+      }
+    }
+  }
+
+  // Priority 2: 1x3 & 3x1 Convenience / Mini-supermarkets (WinMart, GS25, Circle K)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (canMergeCommercialRect(region, x, y, 3, 1)) {
+        mergeCommercialRect(region, x, y, 3, 1, 'zone_com_3_3x1', 3);
+        merged += 1;
+      } else if (canMergeCommercialRect(region, x, y, 1, 3)) {
+        mergeCommercialRect(region, x, y, 1, 3, 'zone_com_3_1x3', 3);
+        merged += 1;
+      }
+    }
+  }
+
+  // Priority 3: 1x2 & 2x1 Branded Flagships (Highlands Coffee, KFC)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (canMergeCommercialRect(region, x, y, 2, 1)) {
+        mergeCommercialRect(region, x, y, 2, 1, 'zone_com_2_2x1', 2);
+        merged += 1;
+      } else if (canMergeCommercialRect(region, x, y, 1, 2)) {
+        mergeCommercialRect(region, x, y, 1, 2, 'zone_com_2_1x2', 2);
+        merged += 1;
+      }
+    }
+  }
+
+  return merged;
+}
+
 /**
  * Grows eligible empty zones to level 1 and upgrades existing zone buildings
  * up to level 3 when road, power, water, and RCI demand are satisfied.
@@ -471,6 +595,13 @@ export function stepZoneGrowth(
   const rci = computeRciDemand(region);
   region.rci = rci;
 
+  let changed = 0;
+
+  // Merge multi-tile commercial lots into single real buildings (2x2 -> 1x3/3x1 -> 1x2/2x1)
+  if (useClusterDensity && rci.commercial > 0) {
+    changed += mergeCommercialZones(region);
+  }
+
   const candidates: Tile[] = [];
   for (const row of region.tiles) {
     for (const tile of row) {
@@ -481,8 +612,12 @@ export function stepZoneGrowth(
   }
 
   if (candidates.length === 0) {
+    if (changed > 0) {
+      recomputeUtilitiesAndServices(region);
+      region.rci = computeRciDemand(region);
+    }
     region.population = getPopulationFromRegion(region);
-    return 0;
+    return changed;
   }
 
   // Deterministic-friendly Fisher-Yates shuffle when custom rng is passed
@@ -491,7 +626,6 @@ export function stepZoneGrowth(
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
 
-  let changed = 0;
   for (const tile of candidates) {
     if (changed >= maxChanges) break;
     const zone = tile.zone!;
@@ -517,41 +651,6 @@ export function stepZoneGrowth(
       const st = region.structures[key];
       if (!st || st.isManual) continue;
       const currentLevel = st.level ?? 1;
-      if (useClusterDensity && zone === 'commercial') {
-        const clusterSize = getZoneClusterSize(region.tiles, tile.x, tile.y, 'commercial');
-        if (clusterSize === 1) {
-          if (st.defId !== 'zone_com_1' || st.level !== 1) {
-            st.level = 1;
-            st.defId = 'zone_com_1';
-            changed += 1;
-          }
-          continue;
-        }
-        if (clusterSize === 2) {
-          if (currentLevel < 2 || st.defId !== 'zone_com_2') {
-            st.level = 2;
-            st.defId = 'zone_com_2';
-            changed += 1;
-          }
-          continue;
-        }
-        if (clusterSize === 3) {
-          if (currentLevel < 3 || st.defId !== 'zone_com_3') {
-            st.level = 3;
-            st.defId = 'zone_com_3';
-            changed += 1;
-          }
-          continue;
-        }
-        // clusterSize >= 4: Mega-mall / supermarket tier (Lotte, Vincom, GO!, Sense City, AEON)
-        if (st.defId !== 'zone_com_4') {
-          st.level = 3;
-          st.defId = 'zone_com_4';
-          changed += 1;
-        }
-        continue;
-      }
-
       const nextLevel = clamp(currentLevel + 1, 1, 3) as 1 | 2 | 3;
       if (nextLevel !== st.level) {
         if (useClusterDensity) {
