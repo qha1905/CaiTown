@@ -25,6 +25,8 @@ export interface RoadData {
   type: RoadType;
   /** Inline drainage upgrade level (0 = none, 1..3 = upgraded drain). */
   drainageLevel: 0 | 1 | 2 | 3;
+  /** Optional inline traffic signal regulating vehicles at this intersection. */
+  hasTrafficLight?: boolean;
 }
 
 export interface EmbankmentData {

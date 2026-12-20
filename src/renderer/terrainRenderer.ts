@@ -350,6 +350,43 @@ function drawRoadTile(
   }
 
   ctx.restore();
+
+  // Inline traffic signal pole regulating busy intersections directly on the road tile
+  if (tile.road.hasTrafficLight && zoom >= 0.45) {
+    const px = cx + hw * 0.24;
+    const py = deckCy - hh * 0.2;
+    const poleH = Math.max(7, 15 * zoom);
+    const boxW = Math.max(3, 4.4 * zoom);
+    const boxH = Math.max(6, 9.5 * zoom);
+    ctx.save();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = Math.max(1.1, 1.8 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px, py - poleH);
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px - boxW / 2, py - poleH - boxH * 0.85, boxW, boxH);
+    const phase = Math.floor((Date.now() / 1600 + tile.x + tile.y) % 3);
+    const lamps = [
+      { dy: 0.2, color: phase === 0 ? '#ef4444' : '#450a0a' },
+      { dy: 0.5, color: phase === 1 ? '#facc15' : '#422006' },
+      { dy: 0.8, color: phase === 2 ? '#22c55e' : '#052e16' },
+    ];
+    for (const lamp of lamps) {
+      ctx.fillStyle = lamp.color;
+      ctx.beginPath();
+      ctx.arc(
+        px,
+        py - poleH - boxH * 0.85 + boxH * lamp.dy,
+        Math.max(0.8, 1.15 * zoom),
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 function drawEmbankmentTile(
@@ -1026,6 +1063,7 @@ function drawDayNightLightingAndLights(
   range: { minX: number; maxX: number; minY: number; maxY: number },
   lighting: LightingState,
   timeSec: number,
+  hideBuildings = false,
 ): void {
   const { overlayR, overlayG, overlayB, overlayAlpha, nightFactor } = lighting;
 
@@ -1088,7 +1126,8 @@ function drawDayNightLightingAndLights(
     }
   }
 
-  // Illuminated windows on visible structures
+  // Illuminated windows on visible structures (hidden when overlays fade buildings)
+  if (hideBuildings) return;
   for (const structure of Object.values(region.structures ?? {})) {
     const inView =
       structure.originX + structure.width - 1 >= range.minX &&
@@ -1374,6 +1413,7 @@ export function renderTerrain(
       range,
       lighting,
       options.timeSec,
+      Boolean(options.hideBuildings),
     );
   }
 

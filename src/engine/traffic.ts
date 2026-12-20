@@ -285,6 +285,28 @@ export function updateTrafficLoadFromVehicles(
     }
   }
 
+  // Inline traffic lights placed directly on road tiles regulate intersections and reduce jams.
+  for (let ty = 0; ty < size; ty++) {
+    for (let tx = 0; tx < size; tx++) {
+      if (!tiles[ty][tx].road?.hasTrafficLight) continue;
+      const radius = 3;
+      const rSq = radius * radius + 0.01;
+      const minX = Math.max(0, tx - radius);
+      const maxX = Math.min(size - 1, tx + radius);
+      const minY = Math.max(0, ty - radius);
+      const maxY = Math.min(size - 1, ty + radius);
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const dx = x - tx;
+          const dy = y - ty;
+          if (dx * dx + dy * dy <= rSq) {
+            transitRelief[y * size + x] = Math.min(0.65, transitRelief[y * size + x] + 0.3);
+          }
+        }
+      }
+    }
+  }
+
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const tile = tiles[y][x];

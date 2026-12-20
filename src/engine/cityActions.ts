@@ -404,6 +404,21 @@ export function canPlaceStructure(
     }
   }
 
+  if (defId === 'traffic_light') {
+    if (!isInBounds(region.tiles, originX, originY)) {
+      return { ok: false, reason: 'Ngoài phạm vi bản đồ', cost: def.cost };
+    }
+    const tile = region.tiles[originY][originX];
+    if (tile.road) {
+      if (tile.road.hasTrafficLight) {
+        return { ok: false, reason: 'Đoạn đường này đã có đèn tín hiệu', cost: def.cost };
+      }
+      if (region.budget < def.cost) {
+        return { ok: false, reason: 'Không đủ ngân sách', cost: def.cost };
+      }
+      return { ok: true, cost: def.cost };
+    }
+  }
   if (region.budget < def.cost) {
     return { ok: false, reason: 'Không đủ ngân sách', cost: def.cost };
   }
@@ -420,6 +435,11 @@ export function placeStructure(
   const check = canPlaceStructure(region, originX, originY, defId);
   if (!check.ok) return check;
   const def = getStructureDefinition(defId);
+  if (defId === 'traffic_light' && region.tiles[originY]?.[originX]?.road) {
+    region.tiles[originY][originX].road!.hasTrafficLight = true;
+    region.budget -= def.cost;
+    return { ok: true, cost: def.cost };
+  }
   const key = anchorKey(originX, originY);
   const structure: StructureData = {
     id: `str_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
