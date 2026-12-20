@@ -266,6 +266,24 @@ function drawRoadTile(
     ctx.stroke();
   }
 
+  // Highlight congested/jammed road segments in vivid red so players immediately see where to upgrade
+  const trafficLoad = tile.trafficLoad ?? 0;
+  if (trafficLoad >= TRAFFIC_JAM_THRESHOLD) {
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
+    ctx.lineWidth = Math.max(shoulderW * 0.92, asphaltW + 2 * zoom);
+    ctx.beginPath();
+    if (connections.length === 0) {
+      ctx.moveTo(cx - 0.5, deckCy);
+      ctx.lineTo(cx + 0.5, deckCy);
+    } else {
+      for (const pt of connections) {
+        ctx.moveTo(center.x, center.y);
+        ctx.lineTo(pt.x, pt.y);
+      }
+    }
+    ctx.stroke();
+  }
+
   // Center lane markings / median
   if (connections.length > 0 && zoom >= 0.45) {
     ctx.strokeStyle = def.markingColor;

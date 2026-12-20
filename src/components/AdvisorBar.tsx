@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { generateAdvisorAlerts } from '../engine/advisor';
 import { getTotalRepairCost } from '../engine/weather';
-import type { RegionState } from '../types/city';
+import type { AdvisorAlert, RegionState } from '../types/city';
 
 interface AdvisorBarProps {
   region: RegionState;
-  onFocusTile: (x: number, y: number) => void;
+  onFocusTile: (x: number, y: number, category?: AdvisorAlert['category']) => void;
   onRepairAll: () => void;
 }
 
@@ -93,7 +93,11 @@ export const AdvisorBar: React.FC<AdvisorBarProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  onFocusTile(current.targetCoord!.x, current.targetCoord!.y)
+                  onFocusTile(
+                    current.targetCoord!.x,
+                    current.targetCoord!.y,
+                    current.category,
+                  )
                 }
                 className="cursor-pointer rounded-lg border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-white/25"
               >

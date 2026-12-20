@@ -62,6 +62,7 @@ export const App: React.FC = () => {
     settingsOpen,
     lastSavedAt,
     setActiveTool,
+    setActiveHeatmap,
     toggleHeatmap,
     setSimulationSpeed,
     togglePause,
@@ -305,7 +306,18 @@ export const App: React.FC = () => {
       {!tutorialStatus && (
         <AdvisorBar
           region={activeRegion}
-          onFocusTile={(x, y) => canvasRef.current?.focusOnTile(x, y)}
+          onFocusTile={(x, y, category) => {
+            canvasRef.current?.focusOnTile(x, y);
+            if (category === 'traffic_jam') {
+              setActiveHeatmap('traffic');
+            } else if (category === 'severe_flood' || category === 'local_flood') {
+              setActiveHeatmap('drainage');
+            } else if (category === 'no_power') {
+              setActiveHeatmap('power');
+            } else if (category === 'no_water') {
+              setActiveHeatmap('water');
+            }
+          }}
           onRepairAll={repairAllDamaged}
         />
       )}
