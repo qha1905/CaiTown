@@ -319,7 +319,7 @@ function drawBrandSign(
 function getZoneVariantCount(defId: string): number {
   switch (defId) {
     case 'zone_res_1':
-      return 3;
+      return 4;
     case 'zone_res_2':
     case 'zone_res_3':
       return 4;
@@ -352,6 +352,7 @@ function drawSpriteContent(
   h: number,
   p: (gx: number, gy: number, z?: number) => { x: number; y: number },
   variant = 0,
+  biome = 'ven_song',
 ): void {
   // Soft ambient ground shadow slightly offset right
   const sh = p(w * 0.52, h * 0.52, 0);
@@ -843,20 +844,151 @@ function drawSpriteContent(
     }
 
     case 'zone_res_1': {
-      // Nhà cấp 4 (3 biến thể màu tường/mái ngói)
+      // Nhà dân cư đặc trưng theo vùng miền Việt Nam:
+      // - bac_bo: Nhà 3 gian, Nhà 5 gian, Nhà sàn vùng núi phía Bắc, Nhà trình tường
+      // - mien_trung: Nhà rường, Nhà chống bão, Nhà rông Tây Nguyên, Nhà dài Tây Nguyên
+      // - mien_tay: Nhà lá dừa nước, Nhà 3 gian miền Tây, Nhà bè nổi, Nhà lá ven rạch
+      // - ven_song: Đan xen nhà 3 gian Bắc Bộ, nhà chống bão miền Trung, nhà 3 gian miền Tây, nhà cấp 4 ngói đỏ
+      const v = variant % 4;
+
+      if (biome === 'bac_bo') {
+        if (v === 0) {
+          // Nhà 3 gian Bắc Bộ (sân gạch đỏ, hiên gỗ, mái ngói đỏ thẫm)
+          drawGroundBase(ctx, p, w, h, '#fca5a5', '#b91c1c');
+          drawIsoBox(ctx, p, 0.14, 0.2, 0.72, 0.52, 0, 12, '#fef3c7', '#fde68a', '#f59e0b', '#78350f');
+          drawPitchedRoof(ctx, p, 0.1, 0.16, 0.8, 0.6, 12, 12, '#b91c1c', '#991b1b', '#7f1d1d');
+          for (const dx of [0.28, 0.5, 0.72]) {
+            const d = p(dx, 0.72, 4);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(d.x - 2, d.y - 3, 4, 6);
+          }
+        } else if (v === 1) {
+          // Nhà 5 gian Bắc Bộ (dài rộng, tường vôi vàng kem, 3 cửa chính + 2 cửa phụ)
+          drawGroundBase(ctx, p, w, h, '#fed7aa', '#c2410c');
+          drawIsoBox(ctx, p, 0.08, 0.24, 0.84, 0.44, 0, 11, '#fef9c3', '#fef08a', '#fde047', '#92400e');
+          drawPitchedRoof(ctx, p, 0.05, 0.2, 0.9, 0.52, 11, 11, '#dc2626', '#b91c1c', '#7f1d1d');
+          for (const dx of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+            const d = p(dx, 0.68, 3.5);
+            ctx.fillStyle = '#713f12';
+            ctx.fillRect(d.x - 1.5, d.y - 2.5, 3, 5);
+          }
+        } else if (v === 2) {
+          // Nhà sàn vùng núi phía Bắc (cột gỗ nâng sàn cao, mái xám nâu)
+          drawGroundBase(ctx, p, w, h, '#bbf7d0', '#16a34a');
+          for (const [cx, cy] of [
+            [0.24, 0.24],
+            [0.72, 0.24],
+            [0.24, 0.72],
+            [0.72, 0.72],
+          ] as const) {
+            const leg = p(cx, cy, 0);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(leg.x - 1.3, leg.y - 11, 2.6, 11);
+          }
+          drawIsoBox(ctx, p, 0.16, 0.18, 0.68, 0.58, 10, 21, '#a16207', '#92400e', '#713f12', '#451a03');
+          drawPitchedRoof(ctx, p, 0.12, 0.14, 0.76, 0.66, 21, 13, '#78716c', '#57534e', '#44403c');
+        } else {
+          // Nhà trình tường vùng cao (tường đất vàng dày, mái ngói âm dương đen xám)
+          drawGroundBase(ctx, p, w, h, '#d9f99d', '#65a30d');
+          drawIsoBox(ctx, p, 0.16, 0.2, 0.68, 0.56, 0, 14, '#d97706', '#f59e0b', '#b45309', '#78350f');
+          drawPitchedRoof(ctx, p, 0.12, 0.16, 0.76, 0.64, 14, 10, '#374151', '#1f2937', '#111827');
+          const d = p(0.5, 0.76, 4);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(d.x - 2.5, d.y - 4, 5, 8);
+        }
+        break;
+      }
+
+      if (biome === 'mien_trung') {
+        if (v === 0) {
+          // Nhà rường cổ miền Trung (khung gỗ trầm, mái ngói âm dương xám đỏ)
+          drawGroundBase(ctx, p, w, h, '#dcfce7', '#22c55e');
+          drawIsoBox(ctx, p, 0.15, 0.2, 0.7, 0.54, 0, 12, '#78350f', '#92400e', '#713f12', '#451a03');
+          drawPitchedRoof(ctx, p, 0.11, 0.16, 0.78, 0.62, 12, 12, '#9a3412', '#7c2d12', '#431407');
+          const d = p(0.5, 0.74, 3);
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(d.x - 3, d.y - 3, 6, 6);
+        } else if (v === 1) {
+          // Nhà chống bão miền Trung (tường dày vôi trắng xanh, mái thấp neo chắc)
+          drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+          drawIsoBox(ctx, p, 0.16, 0.18, 0.68, 0.6, 0, 13, '#f8fafc', '#e2e8f0', '#cbd5e1', '#475569');
+          drawPitchedRoof(ctx, p, 0.13, 0.15, 0.74, 0.66, 13, 6.5, '#0f766e', '#115e59', '#134e4a');
+          const d = p(0.5, 0.78, 4);
+          ctx.fillStyle = '#1e3a8a';
+          ctx.fillRect(d.x - 2.5, d.y - 4, 5, 8);
+        } else if (v === 2) {
+          // Nhà rông Tây Nguyên (mái tranh cao vút hình lưỡi rìu)
+          drawGroundBase(ctx, p, w, h, '#fde68a', '#ca8a04');
+          for (const [cx, cy] of [
+            [0.26, 0.28],
+            [0.7, 0.28],
+            [0.26, 0.68],
+            [0.7, 0.68],
+          ] as const) {
+            const leg = p(cx, cy, 0);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(leg.x - 1.2, leg.y - 10, 2.4, 10);
+          }
+          drawIsoBox(ctx, p, 0.2, 0.22, 0.6, 0.52, 9, 17, '#92400e', '#78350f', '#451a03');
+          drawPitchedRoof(ctx, p, 0.16, 0.18, 0.68, 0.6, 17, 29, '#b45309', '#92400e', '#78350f');
+        } else {
+          // Nhà dài Tây Nguyên (gỗ dài, mái tranh dài dốc đều)
+          drawGroundBase(ctx, p, w, h, '#d9f99d', '#65a30d');
+          drawIsoBox(ctx, p, 0.08, 0.28, 0.84, 0.42, 6, 15, '#78350f', '#92400e', '#451a03');
+          drawPitchedRoof(ctx, p, 0.05, 0.24, 0.9, 0.5, 15, 12, '#a16207', '#854d0e', '#713f12');
+          const legL = p(0.18, 0.7, 0);
+          const legR = p(0.82, 0.7, 0);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(legL.x - 1.2, legL.y - 7, 2.4, 7);
+          ctx.fillRect(legR.x - 1.2, legR.y - 7, 2.4, 7);
+        }
+        break;
+      }
+
+      if (biome === 'mien_tay') {
+        if (v === 0 || v === 3) {
+          // Nhà lá dừa nước miền Tây (mái lá vàng nâu mộc mạc, vách tre)
+          drawGroundBase(ctx, p, w, h, '#bbf7d0', '#22c55e');
+          drawIsoBox(ctx, p, 0.18, 0.2, 0.64, 0.54, 0, 11, '#d6b37d', '#c29b61', '#a37b45', '#713f12');
+          drawPitchedRoof(ctx, p, 0.13, 0.15, 0.74, 0.64, 11, 13, '#a16207', '#854d0e', '#713f12');
+          const tp = p(0.16, 0.82, 0);
+          drawTree(ctx, tp.x, tp.y, 0.55, '#15803d', '#4ade80');
+        } else if (v === 1) {
+          // Nhà 3 gian miền Tây (tường xanh bạc hà / vàng nhạt, mái ngói đỏ tươi)
+          drawGroundBase(ctx, p, w, h, '#dcfce7', '#4ade80');
+          drawIsoBox(ctx, p, 0.14, 0.2, 0.72, 0.54, 0, 12, '#ecfeff', '#a7f3d0', '#6ee7b7', '#0f766e');
+          drawPitchedRoof(ctx, p, 0.1, 0.16, 0.8, 0.62, 12, 11, '#ef4444', '#dc2626', '#b91c1c');
+          for (const dx of [0.3, 0.5, 0.7]) {
+            const d = p(dx, 0.74, 4);
+            ctx.fillStyle = '#0f766e';
+            ctx.fillRect(d.x - 2, d.y - 3, 4, 6);
+          }
+        } else {
+          // Nhà bè nổi miền Tây (phao xanh trên nền nước, mái tôn xanh dương)
+          drawGroundBase(ctx, p, w, h, '#38bdf8', '#0284c7');
+          // Wooden floating deck + blue barrels
+          drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 0, 4, '#92400e', '#0369a1', '#075985');
+          drawIsoBox(ctx, p, 0.22, 0.22, 0.56, 0.56, 4, 15, '#e0f2fe', '#fef3c7', '#fde68a', '#78350f');
+          drawPitchedRoof(ctx, p, 0.18, 0.18, 0.64, 0.64, 15, 9, '#0284c7', '#0369a1', '#1e3a8a');
+        }
+        break;
+      }
+
+      // ven_song (default): pha trộn đặc trưng 3 miền Bắc - Trung - Nam
       drawGroundBase(ctx, p, w, h, '#bbf7d0', '#4ade80');
       const palettes = [
-        { wallTop: '#fef3c7', wallL: '#fde68a', wallR: '#f5d0a9', roofT: '#ef4444', roofL: '#dc2626', roofR: '#b91c1c' },
-        { wallTop: '#f8fafc', wallL: '#e2e8f0', wallR: '#cbd5e1', roofT: '#15803d', roofL: '#166534', roofR: '#14532d' },
-        { wallTop: '#e0f2fe', wallL: '#bae6fd', wallR: '#7dd3fc', roofT: '#ea580c', roofL: '#c2410c', roofR: '#9a3412' },
+        { wallTop: '#fef3c7', wallL: '#fde68a', wallR: '#f5d0a9', roofT: '#ef4444', roofL: '#dc2626', roofR: '#b91c1c' }, // 3 gian Bắc Bộ
+        { wallTop: '#f8fafc', wallL: '#e2e8f0', wallR: '#cbd5e1', roofT: '#0f766e', roofL: '#115e59', roofR: '#134e4a' }, // chống bão Miền Trung
+        { wallTop: '#ecfeff', wallL: '#a7f3d0', wallR: '#6ee7b7', roofT: '#ea580c', roofL: '#c2410c', roofR: '#9a3412' }, // 3 gian Miền Tây
+        { wallTop: '#e0f2fe', wallL: '#bae6fd', wallR: '#7dd3fc', roofT: '#b91c1c', roofL: '#991b1b', roofR: '#7f1d1d' }, // nhà cấp 4 ngói đỏ
       ];
-      const pal = palettes[variant % palettes.length]!;
-      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.56, 0, 12, pal.wallTop, pal.wallL, pal.wallR, '#78350f');
-      drawPitchedRoof(ctx, p, 0.14, 0.14, 0.72, 0.64, 12, 11, pal.roofT, pal.roofL, pal.roofR);
+      const pal = palettes[v]!;
+      drawIsoBox(ctx, p, 0.16, 0.18, 0.68, 0.56, 0, 12, pal.wallTop, pal.wallL, pal.wallR, '#78350f');
+      drawPitchedRoof(ctx, p, 0.12, 0.14, 0.76, 0.64, 12, 11, pal.roofT, pal.roofL, pal.roofR);
       const d = p(0.5, 0.74, 3);
       ctx.fillStyle = '#78350f';
       ctx.fillRect(d.x - 2.5, d.y - 3.5, 5, 7);
-      if (variant % 3 === 1) {
+      if (v === 2) {
         const tp = p(0.18, 0.84, 0);
         drawTree(ctx, tp.x, tp.y, 0.52, '#166534', '#4ade80');
       }
@@ -1400,10 +1532,20 @@ function drawSpriteContent(
   }
 }
 
-export function getStructureSprite(defId: string, variantKey = 0): CachedSprite {
+export function getStructureSprite(
+  defId: string,
+  variantKey = 0,
+  biome?: string,
+): CachedSprite {
   const variantCount = getZoneVariantCount(defId);
   const variant = variantCount > 1 ? Math.abs(Math.trunc(variantKey)) % variantCount : 0;
-  const cacheKey = variantCount > 1 ? `${defId}#${variant}` : defId;
+  const biomeKey = defId === 'zone_res_1' ? biome ?? 'ven_song' : '';
+  const cacheKey =
+    variantCount > 1
+      ? biomeKey
+        ? `${defId}#${variant}#${biomeKey}`
+        : `${defId}#${variant}`
+      : defId;
   const existing = spriteCache.get(cacheKey);
   if (existing) return existing;
 
@@ -1445,7 +1587,7 @@ export function getStructureSprite(defId: string, variantKey = 0): CachedSprite 
   if (ctx) {
     ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
     const projector = createIsoProjector(originX, originY);
-    drawSpriteContent(ctx, defId, w, h, projector, variant);
+    drawSpriteContent(ctx, defId, w, h, projector, variant, biomeKey || undefined);
   }
 
   const sprite: CachedSprite = {

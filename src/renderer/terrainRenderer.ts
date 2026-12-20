@@ -409,11 +409,12 @@ function drawStructureSprite(
   structure: Pick<StructureData, 'defId' | 'originX' | 'originY' | 'width' | 'height' | 'damaged'>,
   tiles: Tile[][],
   camera: CameraState,
-  opts?: { lifted?: boolean; alpha?: number },
+  opts?: { lifted?: boolean; alpha?: number; biome?: string },
 ): void {
   const sprite = getStructureSprite(
     structure.defId,
     structure.originX * 31 + structure.originY * 17,
+    opts?.biome,
   );
   const anchorTile = tiles[structure.originY]?.[structure.originX];
   if (!anchorTile) return;
@@ -1098,6 +1099,7 @@ function drawDayNightLightingAndLights(
     const sprite = getStructureSprite(
       structure.defId,
       structure.originX * 31 + structure.originY * 17,
+      region.biome,
     );
     const drawElev = anchorTile.elevation === 0 ? -0.18 : anchorTile.elevation;
     const centerGridX = structure.originX + (structure.width - 1) / 2;
@@ -1301,7 +1303,10 @@ export function renderTerrain(
           options.liftedStructureAnchor != null &&
           structure.originX === options.liftedStructureAnchor.x &&
           structure.originY === options.liftedStructureAnchor.y;
-        drawStructureSprite(ctx, structure, tiles, camera, { lifted: isLifted });
+        drawStructureSprite(ctx, structure, tiles, camera, {
+          lifted: isLifted,
+          biome: biome.id,
+        });
       }
       ctx.restore();
     }
@@ -1384,6 +1389,7 @@ export function renderTerrain(
     const sprite = getStructureSprite(
       structure.defId,
       structure.originX * 31 + structure.originY * 17,
+      biome.id,
     );
     drawWarningBadge(
       ctx,
@@ -1461,6 +1467,7 @@ export function renderTerrain(
     drawStructureSprite(ctx, g, tiles, camera, {
       lifted: true,
       alpha: g.valid ? 0.72 : 0.42,
+      biome: biome.id,
     });
   }
 
