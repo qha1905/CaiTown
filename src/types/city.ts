@@ -105,6 +105,7 @@ export type ToolSelection =
   | { kind: 'inspect' }
   | { kind: 'bulldoze' }
   | { kind: 'road'; roadType: RoadType }
+  | { kind: 'bridge'; roadType: RoadType }
   | { kind: 'drain' }
   | { kind: 'embankment' }
   | { kind: 'zone'; zoneType: ZoneType }

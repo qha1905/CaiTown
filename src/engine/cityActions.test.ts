@@ -4,10 +4,12 @@ import {
   anchorKey,
   bulldozeTile,
   canMoveStructure,
+  canPlaceBridge,
   deleteQuickEditTarget,
   getMoveStructurePreview,
   getQuickEditTarget,
   moveStructure,
+  placeBridge,
   placeDrain,
   placeEmbankment,
   placeRoad,
@@ -270,5 +272,19 @@ describe('cityActions', () => {
     // Unlocked items still place normally
     expect(placeRoad(region, 2, 2, 'asphalt').ok).toBe(true);
     expect(placeStructure(region, 3, 3, 'power_substation').ok).toBe(true);
+  });
+
+  it('builds bridges with the dedicated bridge tool only on water tiles (elevation 0)', () => {
+    const region = makeRegion();
+    // Rejected on land
+    expect(canPlaceBridge(region, 2, 2, 'concrete').ok).toBe(false);
+    expect(placeBridge(region, 2, 2, 'concrete').ok).toBe(false);
+
+    // Accepted on water (x = 0 has elevation 0)
+    const before = region.budget;
+    const res = placeBridge(region, 0, 3, 'concrete');
+    expect(res.ok).toBe(true);
+    expect(region.tiles[3][0].road?.type).toBe('concrete');
+    expect(before - region.budget).toBe(res.cost);
   });
 });

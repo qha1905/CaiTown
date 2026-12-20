@@ -280,14 +280,31 @@ function drawRoadTile(
     ctx.setLineDash([]);
   }
 
-  // Bridge side railings
-  if (bridge && zoom >= 0.5) {
+  // Bridge side railings aligned with connected isometric edges
+  if (bridge && zoom >= 0.48) {
+    const railTargets =
+      connections.length > 0
+        ? connections
+        : [
+            { x: cx - hw * 0.45, y: deckCy - hh * 0.45 },
+            { x: cx + hw * 0.45, y: deckCy + hh * 0.45 },
+          ];
     ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = Math.max(1, 1.5 * zoom);
-    ctx.beginPath();
-    ctx.moveTo(cx - hw * 0.65, deckCy + 2 * zoom);
-    ctx.lineTo(cx + hw * 0.65, deckCy + 2 * zoom);
-    ctx.stroke();
+    ctx.lineWidth = Math.max(1, 1.6 * zoom);
+    ctx.lineCap = 'round';
+    for (const pt of railTargets) {
+      const dx = pt.x - center.x;
+      const dy = pt.y - center.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * (shoulderW * 0.52);
+      const ny = (dx / len) * (shoulderW * 0.52);
+      ctx.beginPath();
+      ctx.moveTo(center.x + nx, center.y + ny);
+      ctx.lineTo(pt.x + nx, pt.y + ny);
+      ctx.moveTo(center.x - nx, center.y - ny);
+      ctx.lineTo(pt.x - nx, pt.y - ny);
+      ctx.stroke();
+    }
   }
 
   // Boulevard street trees

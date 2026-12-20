@@ -99,6 +99,33 @@ export function canPlaceRoad(
   return { ok: true, cost };
 }
 
+export function canPlaceBridge(
+  region: RegionState,
+  x: number,
+  y: number,
+  roadType: RoadType,
+): ActionResult {
+  if (!isInBounds(region.tiles, x, y)) {
+    return { ok: false, reason: 'Ngoài phạm vi bản đồ' };
+  }
+  const tile = region.tiles[y][x];
+  if (tile.elevation !== 0) {
+    return { ok: false, reason: 'Cầu chỉ xây trên mặt nước (độ cao 0)' };
+  }
+  return canPlaceRoad(region, x, y, roadType);
+}
+
+export function placeBridge(
+  region: RegionState,
+  x: number,
+  y: number,
+  roadType: RoadType,
+): ActionResult {
+  const check = canPlaceBridge(region, x, y, roadType);
+  if (!check.ok) return check;
+  return placeRoad(region, x, y, roadType);
+}
+
 export function placeRoad(
   region: RegionState,
   x: number,
@@ -442,6 +469,8 @@ export function applyTool(
       return bulldozeTile(region, x, y);
     case 'road':
       return placeRoad(region, x, y, tool.roadType);
+    case 'bridge':
+      return placeBridge(region, x, y, tool.roadType);
     case 'drain':
       return placeDrain(region, x, y);
     case 'embankment':
@@ -472,6 +501,16 @@ export function getPlacementPreview(
     }
     case 'road': {
       const res = canPlaceRoad(region, hover.x, hover.y, tool.roadType);
+      return {
+        valid: res.ok,
+        reason: res.reason,
+        tiles: [{ x: hover.x, y: hover.y }],
+        cost: res.cost ?? 0,
+        refund: 0,
+      };
+    }
+    case 'bridge': {
+      const res = canPlaceBridge(region, hover.x, hover.y, tool.roadType);
       return {
         valid: res.ok,
         reason: res.reason,

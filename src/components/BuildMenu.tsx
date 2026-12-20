@@ -55,6 +55,11 @@ function getActiveToolLabel(tool: ToolSelection): string | null {
       const def = getRoadDefinition(tool.roadType);
       return `${def.name} (${def.cost.toLocaleString('vi-VN')} VNĐ)`;
     }
+    case 'bridge': {
+      const def = getRoadDefinition(tool.roadType);
+      const bridgeCost = Math.round(def.cost * def.bridgeCostMultiplier);
+      return `Cầu qua sông · ${def.name} (${bridgeCost.toLocaleString('vi-VN')} VNĐ/ô · trên mặt nước)`;
+    }
     case 'drain':
       return `${DRAIN_UPGRADE.name} (${DRAIN_UPGRADE.costPerLevel} VNĐ/cấp · đặt lên Đường)`;
     case 'embankment':
@@ -134,6 +139,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     switch (activeTool.kind) {
       case 'road':
         return getRoadDefinition(activeTool.roadType).name;
+      case 'bridge':
+        return 'Cầu qua sông';
       case 'drain':
         return DRAIN_UPGRADE.name;
       case 'embankment':
@@ -423,6 +430,43 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     </button>
                   );
                 })}
+
+                {/* Explicit River Bridge Tool (uses best unlocked basic road type) */}
+                {(() => {
+                  const bridgeRoadType = cityTier >= 2 ? 'asphalt' : 'concrete';
+                  const bridgeDef = getRoadDefinition(bridgeRoadType);
+                  const bridgeCost = Math.round(bridgeDef.cost * bridgeDef.bridgeCostMultiplier);
+                  const selected = activeTool.kind === 'bridge';
+                  const affordable = budget >= bridgeCost;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSelectTool({ kind: 'bridge', roadType: bridgeRoadType })
+                      }
+                      title="Kéo qua sông/kênh để xây cầu nối hai bờ (chỉ đặt trên ô nước độ cao 0)"
+                      className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                        selected
+                          ? 'border-emerald-400 bg-emerald-500/20'
+                          : 'border-white/10 bg-white/5 hover:border-teal-300/60 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-teal-400/25 bg-teal-950/50 text-xs font-bold text-teal-200">
+                        🌉 Cầu bê tông
+                      </div>
+                      <span className="truncate text-xs font-bold text-white">
+                        Cầu qua sông
+                      </span>
+                      <span
+                        className={`mt-0.5 text-[11px] font-semibold ${
+                          affordable ? 'text-amber-300' : 'text-red-400'
+                        }`}
+                      >
+                        {bridgeCost.toLocaleString('vi-VN')} VNĐ · trên nước
+                      </span>
+                    </button>
+                  );
+                })()}
 
                 {/* Inline Drain Upgrade */}
                 <button
