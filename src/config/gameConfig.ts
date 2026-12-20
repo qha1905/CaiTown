@@ -10,6 +10,6 @@ export const GAME_CONFIG = {
   maxZoom: 2.5,
   defaultZoom: 0.85,
   panSpeedPx: 520,
-  monthDurationSecondsAt1x: 30,
+  monthDurationSecondsAt1x: 90,
   daysPerMonth: 30,
 } as const;

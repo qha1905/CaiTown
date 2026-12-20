@@ -11,8 +11,11 @@ import {
   advanceWeatherDay,
   applyStormDamage,
   FLOOD_THRESHOLD,
+  getSeasonalProfile,
   getStructureRepairCost,
   getTotalRepairCost,
+  getWeatherDuration,
+  pickNextWeather,
   repairAllStructures,
   repairStructure,
   updateWaterAccumulation,
@@ -275,5 +278,30 @@ describe('storm damage, 50% efficiency & repair', () => {
     expect(region.budget).toBe(budgetBeforeAll - summary.totalCost);
     expect(clinic.damaged).toBe(false);
     expect(police.damaged).toBe(false);
+  });
+});
+
+describe('seasonal calendar & longer durations', () => {
+  it('models Miền Tây dry season (Mar–Apr) vs flood season (Sep–Oct) accurately', () => {
+    const dryApr = getSeasonalProfile('mien_tay', 4);
+    expect(dryApr.seasonLabel).toBe('Nắng nóng');
+    expect(dryApr.stormChance).toBe(0);
+    expect(dryApr.rainChance).toBeLessThan(0.1);
+    expect(dryApr.highTideChance).toBeLessThan(0.1);
+
+    const floodOct = getSeasonalProfile('mien_tay', 10);
+    expect(floodOct.seasonLabel).toBe('Mùa nước nổi');
+    expect(floodOct.rainChance).toBeGreaterThan(0.5);
+    expect(floodOct.highTideChance).toBeGreaterThan(0.5);
+    expect(floodOct.stormChance).toBeGreaterThan(0);
+
+    // Even a low roll during dry season never spawns a storm
+    expect(pickNextWeather('sunny', 'mien_tay', true, () => 0.08, 4)).toBe('sunny');
+  });
+
+  it('models longer weather durations so states do not flip every few seconds', () => {
+    expect(getWeatherDuration('sunny', () => 0)).toBeGreaterThanOrEqual(10);
+    expect(getWeatherDuration('rain', () => 0)).toBeGreaterThanOrEqual(6);
+    expect(getWeatherDuration('storm', () => 0)).toBeGreaterThanOrEqual(3);
   });
 });

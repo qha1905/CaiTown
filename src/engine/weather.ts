@@ -43,12 +43,94 @@ const WEATHER_INTENSITY: Record<WeatherType, number> = {
   storm: 1,
 };
 
-const BIOME_RAIN_BIAS: Record<BiomeId, { rain: number; storm: number }> = {
-  bac_bo: { rain: 0.34, storm: 0.1 },
-  mien_tay: { rain: 0.42, storm: 0.12 },
-  ven_song: { rain: 0.38, storm: 0.12 },
-  mien_trung: { rain: 0.36, storm: 0.18 },
-};
+export interface SeasonalProfile {
+  /** Short Vietnamese label shown on the HUD weather widget. */
+  seasonLabel: string;
+  /** Probability weight of transitioning to rain from sunny. */
+  rainChance: number;
+  /** Probability weight of storm during wet months (0 during dry months). */
+  stormChance: number;
+  /** Probability of high tide / flood-season surge (ngập triều cường / mùa nước nổi). */
+  highTideChance: number;
+}
+
+/**
+ * Returns realistic monthly Vietnamese seasonal climate parameters per Biome.
+ * Example (Miền Tây):
+ * - Dry season: months 12–4 (peak heat Mar–Apr)
+ * - Rainy season: months 5–11
+ * - Flood season (mùa nước nổi / triều cường): months 8–11 (peak Sep–Oct)
+ */
+export function getSeasonalProfile(biome: BiomeId, month: number): SeasonalProfile {
+  const m = ((Math.floor(month) - 1) % 12 + 12) % 12 + 1; // normalize to 1..12
+
+  if (biome === 'mien_tay') {
+    if (m === 3 || m === 4) {
+      return { seasonLabel: 'Nắng nóng', rainChance: 0.05, stormChance: 0, highTideChance: 0.06 };
+    }
+    if (m === 12 || m === 1 || m === 2) {
+      return { seasonLabel: 'Mùa khô', rainChance: 0.08, stormChance: 0, highTideChance: 0.04 };
+    }
+    if (m === 9 || m === 10) {
+      return { seasonLabel: 'Mùa nước nổi', rainChance: 0.56, stormChance: 0.12, highTideChance: 0.65 };
+    }
+    if (m === 8 || m === 11) {
+      return { seasonLabel: 'Mùa nước nổi', rainChance: 0.45, stormChance: 0.07, highTideChance: 0.38 };
+    }
+    // Months 5..7
+    return { seasonLabel: 'Mùa mưa', rainChance: 0.42, stormChance: 0.05, highTideChance: 0.14 };
+  }
+
+  if (biome === 'ven_song') {
+    if (m === 3 || m === 4) {
+      return { seasonLabel: 'Nắng nóng', rainChance: 0.06, stormChance: 0, highTideChance: 0.03 };
+    }
+    if (m === 12 || m === 1 || m === 2) {
+      return { seasonLabel: 'Mùa khô', rainChance: 0.08, stormChance: 0, highTideChance: 0.03 };
+    }
+    if (m === 9 || m === 10) {
+      return { seasonLabel: 'Mùa mưa · Triều', rainChance: 0.55, stormChance: 0.11, highTideChance: 0.55 };
+    }
+    if (m === 11) {
+      return { seasonLabel: 'Cuối mùa mưa', rainChance: 0.3, stormChance: 0.05, highTideChance: 0.28 };
+    }
+    // Months 5..8
+    return { seasonLabel: 'Mùa mưa', rainChance: 0.44, stormChance: 0.06, highTideChance: 0.12 };
+  }
+
+  if (biome === 'bac_bo') {
+    if (m === 11 || m === 12 || m === 1) {
+      return { seasonLabel: 'Mùa khô lạnh', rainChance: 0.1, stormChance: 0, highTideChance: 0.02 };
+    }
+    if (m === 2 || m === 3 || m === 4) {
+      return { seasonLabel: 'Mưa phùn xuân', rainChance: 0.22, stormChance: 0, highTideChance: 0.03 };
+    }
+    if (m === 5 || m === 6) {
+      return { seasonLabel: 'Đầu mùa mưa', rainChance: 0.38, stormChance: 0.06, highTideChance: 0.08 };
+    }
+    if (m === 7 || m === 8) {
+      return { seasonLabel: 'Mùa mưa bão', rainChance: 0.56, stormChance: 0.16, highTideChance: 0.32 };
+    }
+    if (m === 9) {
+      return { seasonLabel: 'Mùa mưa bão', rainChance: 0.44, stormChance: 0.14, highTideChance: 0.25 };
+    }
+    // Month 10
+    return { seasonLabel: 'Cuối mùa mưa', rainChance: 0.24, stormChance: 0.05, highTideChance: 0.1 };
+  }
+
+  // mien_trung: dry sunny Jan–Aug, intense typhoon & rain season Sep–Dec (peak Oct–Nov)
+  if (m >= 1 && m <= 3) {
+    return { seasonLabel: 'Mùa khô mát', rainChance: 0.1, stormChance: 0, highTideChance: 0.05 };
+  }
+  if (m >= 4 && m <= 8) {
+    return { seasonLabel: 'Mùa khô nắng', rainChance: 0.08, stormChance: 0.02, highTideChance: 0.05 };
+  }
+  if (m === 10 || m === 11) {
+    return { seasonLabel: 'Mùa mưa bão', rainChance: 0.6, stormChance: 0.26, highTideChance: 0.6 };
+  }
+  // Months 9, 12
+  return { seasonLabel: 'Mùa mưa bão', rainChance: 0.42, stormChance: 0.14, highTideChance: 0.35 };
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -77,9 +159,9 @@ export function getWeatherIcon(type: WeatherType): string {
 }
 
 export function getWeatherDuration(type: WeatherType, rng: () => number = Math.random): number {
-  if (type === 'sunny') return 3 + Math.floor(rng() * 3); // 3-5 days
-  if (type === 'rain') return 2 + Math.floor(rng() * 2); // 2-3 days
-  return 1 + Math.floor(rng() * 2); // 1-2 days
+  if (type === 'sunny') return 10 + Math.floor(rng() * 9); // 10-18 game days
+  if (type === 'rain') return 6 + Math.floor(rng() * 6); // 6-11 game days
+  return 3 + Math.floor(rng() * 3); // 3-5 game days
 }
 
 export function getWeatherIntensity(type: WeatherType): number {
@@ -91,27 +173,30 @@ export function pickNextWeather(
   biome: BiomeId,
   stormsEnabled: boolean,
   rng: () => number = Math.random,
+  month = 1,
 ): WeatherType {
-  const bias = BIOME_RAIN_BIAS[biome] ?? { rain: 0.36, storm: 0.12 };
+  const season = getSeasonalProfile(biome, month);
   const roll = rng();
 
   if (current === 'storm') {
-    // After a storm, transition down to rain or sunny
-    return roll < 0.55 ? 'rain' : 'sunny';
+    // After a storm, transition down to rain (wet months) or sunny
+    return roll < 0.6 ? 'rain' : 'sunny';
   }
 
   if (current === 'rain') {
-    if (stormsEnabled && roll < bias.storm + 0.08) {
+    if (stormsEnabled && season.stormChance > 0 && roll < season.stormChance) {
       return 'storm';
     }
-    return roll < 0.45 ? 'sunny' : 'rain';
+    // Rain persists longer during peak rainy months, clears faster in dry season
+    const stayRainChance = clamp(season.rainChance * 0.9, 0.08, 0.55);
+    return roll < season.stormChance + stayRainChance ? 'rain' : 'sunny';
   }
 
-  // Sunny -> mostly sunny or rain; rarely jump straight to storm if storms enabled
-  if (stormsEnabled && roll < bias.storm * 0.45) {
+  // Sunny -> driven directly by monthly seasonal probabilities
+  if (stormsEnabled && season.stormChance > 0 && roll < season.stormChance * 0.35) {
     return 'storm';
   }
-  if (roll < bias.storm * 0.45 + bias.rain) {
+  if (roll < season.stormChance * 0.35 + season.rainChance) {
     return 'rain';
   }
   return 'sunny';
@@ -120,18 +205,19 @@ export function pickNextWeather(
 export function createInitialWeather(
   biome: BiomeId = 'ven_song',
   rng: () => number = Math.random,
+  month = 1,
 ): WeatherState {
   const forecast: WeatherType[] = [];
   let prev: WeatherType = 'sunny';
   for (let i = 0; i < 3; i++) {
-    const next: WeatherType = i === 0 ? 'rain' : pickNextWeather(prev, biome, true, rng);
+    const next = pickNextWeather(prev, biome, true, rng, month);
     forecast.push(next);
     prev = next;
   }
   return {
     current: 'sunny',
     forecast,
-    daysRemaining: 3,
+    daysRemaining: 12,
     highTide: false,
     intensity: 0,
   };
@@ -139,7 +225,7 @@ export function createInitialWeather(
 
 export function ensureWeatherState(region: RegionState): WeatherState {
   if (!region.weather) {
-    region.weather = createInitialWeather(region.biome);
+    region.weather = createInitialWeather(region.biome, Math.random, region.month);
   }
   return region.weather;
 }
@@ -160,7 +246,8 @@ export interface WeatherAdvanceResult {
 
 /**
  * Advances the tropical weather cycle by one game day.
- * When `daysRemaining` hits 0, shifts the forecast queue and computes tide state.
+ * When `daysRemaining` hits 0, shifts the forecast queue using the current month's
+ * seasonal climate profile and computes high tide state.
  */
 export function advanceWeatherDay(
   region: RegionState,
@@ -171,7 +258,6 @@ export function advanceWeatherDay(
   weather.daysRemaining -= 1;
 
   if (weather.daysRemaining > 0) {
-    // High tide can pulse during rain/storm days on river/coastal biomes
     if (weather.current === 'storm') {
       weather.highTide = true;
     }
@@ -183,16 +269,25 @@ export function advanceWeatherDay(
   }
 
   const prev = weather.current;
-  const next = weather.forecast.shift() ?? pickNextWeather(prev, region.biome, stormsEnabled, rng);
+  const season = getSeasonalProfile(region.biome, region.month);
+  const next =
+    weather.forecast.shift() ??
+    pickNextWeather(prev, region.biome, stormsEnabled, rng, region.month);
   const tailSource = weather.forecast[weather.forecast.length - 1] ?? next;
-  weather.forecast.push(pickNextWeather(tailSource, region.biome, stormsEnabled, rng));
+  weather.forecast.push(
+    pickNextWeather(tailSource, region.biome, stormsEnabled, rng, region.month),
+  );
 
   weather.current = next;
   weather.daysRemaining = getWeatherDuration(next, rng);
   weather.intensity = getWeatherIntensity(next);
 
   const highTideChance =
-    next === 'storm' ? 0.9 : next === 'rain' ? (region.biome === 'mien_tay' ? 0.45 : 0.25) : 0.1;
+    next === 'storm'
+      ? Math.max(0.7, season.highTideChance)
+      : next === 'rain'
+        ? season.highTideChance
+        : season.highTideChance * 0.2;
   weather.highTide = rng() < highTideChance;
 
   return {

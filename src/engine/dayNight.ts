@@ -1,6 +1,6 @@
 import type { DayNightMode, DayNightPhase } from '../types/city';
 
-export const DAY_NIGHT_CYCLE_SECONDS = 90;
+export const DAY_NIGHT_CYCLE_SECONDS = 180;
 
 export interface LightingState {
   phase: DayNightPhase;

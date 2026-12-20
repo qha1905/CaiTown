@@ -2,7 +2,12 @@ import React from 'react';
 import { getBiomeDefinition } from '../engine/biomes';
 import { getDayNightModeIcon, getDayNightModeLabel } from '../engine/dayNight';
 import { computeTierProgress } from '../engine/progression';
-import { getTotalRepairCost, getWeatherIcon, getWeatherLabel } from '../engine/weather';
+import {
+  getSeasonalProfile,
+  getTotalRepairCost,
+  getWeatherIcon,
+  getWeatherLabel,
+} from '../engine/weather';
 import { Minimap, type CameraViewportSnapshot } from './Minimap';
 import type {
   DayNightMode,
@@ -139,34 +144,40 @@ export const GameHud: React.FC<GameHudProps> = ({
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <div className="flex items-center gap-2">
             {/* Weather & Short-term Forecast Widget */}
-            {weather && (
-              <div
-                className="flex items-center gap-2.5 rounded-2xl border border-white/20 bg-slate-900/80 px-3 py-1.5 text-white shadow-xl backdrop-blur-md"
-                title={`Thời tiết hiện tại: ${getWeatherLabel(weather.current)}${weather.highTide ? ' (Triều cường)' : ''} · Hư hại bão: ${stormDamageEnabled ? 'Bật' : 'Tắt'}`}
-              >
-                <span className="text-lg leading-none">{getWeatherIcon(weather.current)}</span>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold leading-tight text-white">
-                      {getWeatherLabel(weather.current)}
-                    </span>
-                    {weather.highTide && (
-                      <span className="rounded bg-cyan-500/30 px-1 py-0.5 text-[9px] font-bold text-cyan-200">
-                        Triều cường
+            {weather && (() => {
+              const season = getSeasonalProfile(region.biome, region.month);
+              return (
+                <div
+                  className="flex items-center gap-2.5 rounded-2xl border border-white/20 bg-slate-900/80 px-3 py-1.5 text-white shadow-xl backdrop-blur-md"
+                  title={`${season.seasonLabel} (Tháng ${region.month}) · Hiện tại: ${getWeatherLabel(weather.current)} (còn ~${weather.daysRemaining} ngày)${weather.highTide ? ' · Triều cường' : ''} · Hư hại bão: ${stormDamageEnabled ? 'Bật' : 'Tắt'}`}
+                >
+                  <span className="text-lg leading-none">{getWeatherIcon(weather.current)}</span>
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold leading-tight text-white">
+                        {getWeatherLabel(weather.current)}
                       </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[10px] text-sky-200/80">
-                    <span>Dự báo:</span>
-                    {weather.forecast.slice(0, 3).map((w, idx) => (
-                      <span key={idx} title={getWeatherLabel(w)}>
-                        {getWeatherIcon(w)}
+                      <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-semibold text-amber-200">
+                        {season.seasonLabel}
                       </span>
-                    ))}
+                      {weather.highTide && (
+                        <span className="rounded bg-cyan-500/30 px-1 py-0.5 text-[9px] font-bold text-cyan-200">
+                          Triều cường
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1 text-[10px] text-sky-200/80">
+                      <span>Dự báo:</span>
+                      {weather.forecast.slice(0, 3).map((w, idx) => (
+                        <span key={idx} title={getWeatherLabel(w)}>
+                          {getWeatherIcon(w)}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             <button
               type="button"
