@@ -4,10 +4,10 @@
 
 **Blocked by:** 02: HD Vector Sprite Cache, Auto-tiling Đường/Cầu/Đê & Menu Xây dựng phân cấp
 
-**Status:** ready-for-agent
+**Status:** completed
 
-- [ ] Lan truyền Điện và Nước tự động từ nguồn qua bán kính và mạng lưới **Road**/nhà liền kề (có unit test).
-- [ ] **Zone** tự động phát triển & nâng cấp nhà cấp 1→3 khi đáp ứng điều kiện đường/điện/nước và nhu cầu RCI (có unit test).
-- [ ] Chu kỳ cuối tháng tính đúng tổng thuế, chi phí duy trì, thay đổi ngân sách và chỉ số Hạnh phúc theo phạm vi Dịch vụ/Công viên/Ô nhiễm (có unit test).
-- [ ] HUD góc trên trái, góc dưới trái (thời gian/tốc độ + phím `Space`) và góc dưới phải (ngân sách + thu nhập ròng/tháng) cập nhật mượt không gây giật Canvas.
-- [ ] Công cụ Inspect (kính lúp) hiển thị panel thông tin **Tile** gồm **Elevation**, trạng thái điện/nước, dịch vụ, thu nhập và công trình.
+- [x] Lan truyền Điện và Nước tự động từ nguồn qua bán kính và mạng lưới **Road**/nhà liền kề (có unit test).
+- [x] **Zone** tự động phát triển & nâng cấp nhà cấp 1→3 khi đáp ứng điều kiện đường/điện/nước và nhu cầu RCI (có unit test).
+- [x] Chu kỳ cuối tháng tính đúng tổng thuế, chi phí duy trì, thay đổi ngân sách và chỉ số Hạnh phúc theo phạm vi Dịch vụ/Công viên/Ô nhiễm (có unit test).
+- [x] HUD góc trên trái, góc dưới trái (thời gian/tốc độ + phím `Space`) và góc dưới phải (ngân sách + thu nhập ròng/tháng) cập nhật mượt không gây giật Canvas.
+- [x] Công cụ Inspect (kính lúp) hiển thị panel thông tin **Tile** gồm **Elevation**, trạng thái điện/nước, dịch vụ, thu nhập và công trình.
