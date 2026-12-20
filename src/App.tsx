@@ -1,12 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdvisorBar } from './components/AdvisorBar';
 import { BuildMenu } from './components/BuildMenu';
 import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas';
 import { GameHud } from './components/GameHud';
 import { HeatmapBar } from './components/HeatmapBar';
+import {
+  InteractiveTutorial,
+  computeTutorialStatus,
+} from './components/InteractiveTutorial';
 import { LevelUpModal } from './components/LevelUpModal';
 import { type CameraViewportSnapshot } from './components/Minimap';
-import { OnboardingGuide } from './components/OnboardingGuide';
 import { ProgressionModal } from './components/ProgressionModal';
 import { QuickEditMenu } from './components/QuickEditMenu';
 import { RegionSelector } from './components/RegionSelector';
@@ -15,9 +18,9 @@ import { TileInspector } from './components/TileInspector';
 import { GAME_CONFIG } from './config/gameConfig';
 import { soundEngine } from './engine/soundEngine';
 import { useGameStore } from './store/useGameStore';
-import type { Tile } from './types/city';
+import type { BuildCategoryId, Tile } from './types/city';
 
-const ONBOARDING_SEEN_KEY = 'caitown_onboarding_seen_v1';
+const TUTORIAL_DONE_PREFIX = 'caitown_tutorial_done_';
 const NEW_UNLOCKS_PREFIX = 'caitown_new_unlocks_';
 const STARTER_HIGHLIGHT_IDS = ['dirt', 'concrete', 'power_substation', 'water_tower'];
 
@@ -92,19 +95,20 @@ export const App: React.FC = () => {
   const [zoom, setZoom] = useState<number>(GAME_CONFIG.defaultZoom);
   const [hoveredTile, setHoveredTile] = useState<Tile | null>(null);
   const [showProgressionModal, setShowProgressionModal] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
+  const [tutorialActive, setTutorialActive] = useState(false);
+  const [buildMenuOpen, setBuildMenuOpen] = useState(true);
+  const [buildMenuCategory, setBuildMenuCategory] = useState<BuildCategoryId | null>(null);
   const [buildMenuOpenSignal, setBuildMenuOpenSignal] = useState(0);
   const [newlyUnlockedIds, setNewlyUnlockedIds] = useState<string[]>([]);
 
-  // Show first-time onboarding guide once per browser profile when entering a region
+  // Activate interactive tutorial automatically for any new region that hasn't completed/dismissed it
   useEffect(() => {
     if (!activeRegionId) return;
     try {
-      if (window.localStorage.getItem(ONBOARDING_SEEN_KEY) !== '1') {
-        setShowGuide(true);
-      }
+      const done = window.localStorage.getItem(`${TUTORIAL_DONE_PREFIX}${activeRegionId}`) === '1';
+      setTutorialActive(!done);
     } catch {
-      // ignore storage errors
+      setTutorialActive(false);
     }
     const stored = readNewUnlocks(activeRegionId);
     setNewlyUnlockedIds(stored);
@@ -133,17 +137,26 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleCloseGuide = () => {
-    setShowGuide(false);
+  const handleMenuStateChange = useCallback(
+    (menuOpen: boolean, category: BuildCategoryId | null) => {
+      setBuildMenuOpen(menuOpen);
+      setBuildMenuCategory(category);
+    },
+    [],
+  );
+
+  const handleDismissTutorial = () => {
+    setTutorialActive(false);
+    if (!activeRegionId) return;
     try {
-      window.localStorage.setItem(ONBOARDING_SEEN_KEY, '1');
+      window.localStorage.setItem(`${TUTORIAL_DONE_PREFIX}${activeRegionId}`, '1');
     } catch {
       // ignore storage errors
     }
   };
 
-  const handleStartBuildingFromGuide = () => {
-    handleCloseGuide();
+  const handleOpenTutorial = () => {
+    setTutorialActive(true);
     setBuildMenuOpenSignal((n) => n + 1);
   };
 
@@ -222,6 +235,14 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  const tutorialStatus = useMemo(
+    () =>
+      tutorialActive && activeRegion
+        ? computeTutorialStatus(activeRegion, buildMenuOpen, buildMenuCategory, activeTool)
+        : null,
+    [tutorialActive, activeRegion, buildMenuOpen, buildMenuCategory, activeTool],
+  );
+
   if (!activeRegion) {
     return <RegionSelector />;
   }
@@ -271,33 +292,44 @@ export const App: React.FC = () => {
         onBackToSelector={returnToRegionSelector}
         onOpenProgression={() => setShowProgressionModal(true)}
         onOpenSettings={() => setSettingsOpen(true)}
-        onOpenGuide={() => setShowGuide(true)}
+        onOpenGuide={handleOpenTutorial}
         onRepairAll={repairAllDamaged}
       />
       <HeatmapBar
         activeHeatmap={activeHeatmap}
         onToggleHeatmap={toggleHeatmap}
       />
-      <AdvisorBar
-        region={activeRegion}
-        onFocusTile={(x, y) => canvasRef.current?.focusOnTile(x, y)}
-        onRepairAll={repairAllDamaged}
-      />
+      {!tutorialStatus && (
+        <AdvisorBar
+          region={activeRegion}
+          onFocusTile={(x, y) => canvasRef.current?.focusOnTile(x, y)}
+          onRepairAll={repairAllDamaged}
+        />
+      )}
       <BuildMenu
         budget={activeRegion.budget}
         cityTier={activeRegion.tier ?? 1}
         activeTool={activeTool}
         newlyUnlockedIds={newlyUnlockedIds}
         openSignal={buildMenuOpenSignal}
+        tutorialHighlight={
+          tutorialStatus && !tutorialStatus.isComplete
+            ? {
+                button: tutorialStatus.highlightButton,
+                category: tutorialStatus.highlightCategory,
+                itemId: tutorialStatus.highlightItemId,
+              }
+            : null
+        }
+        onMenuStateChange={handleMenuStateChange}
         onAcknowledgeUnlock={handleAcknowledgeUnlock}
         onSelectTool={setActiveTool}
       />
 
-      {showGuide && (
-        <OnboardingGuide
-          regionName={activeRegion.name}
-          onStartBuilding={handleStartBuildingFromGuide}
-          onClose={handleCloseGuide}
+      {tutorialStatus && (
+        <InteractiveTutorial
+          status={tutorialStatus}
+          onDismiss={handleDismissTutorial}
         />
       )}
 

@@ -14,12 +14,20 @@ import { getUnlockRequirementText } from '../engine/progression';
 import { renderStructureThumbnail } from '../renderer/spriteCache';
 import type { BuildCategoryId, CityTier, ToolSelection } from '../types/city';
 
+export interface TutorialHighlight {
+  button?: 'build_toggle' | null;
+  category?: BuildCategoryId | null;
+  itemId?: string | null;
+}
+
 interface BuildMenuProps {
   budget: number;
   cityTier: CityTier;
   activeTool: ToolSelection;
   newlyUnlockedIds: string[];
   openSignal?: number;
+  tutorialHighlight?: TutorialHighlight | null;
+  onMenuStateChange?: (menuOpen: boolean, selectedCategory: BuildCategoryId | null) => void;
   onAcknowledgeUnlock: (id: string) => void;
   onSelectTool: (tool: ToolSelection) => void;
 }
@@ -68,11 +76,17 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
   activeTool,
   newlyUnlockedIds,
   openSignal,
+  tutorialHighlight,
+  onMenuStateChange,
   onAcknowledgeUnlock,
   onSelectTool,
 }) => {
   const [menuOpen, setMenuOpen] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<BuildCategoryId | null>(null);
+
+  useEffect(() => {
+    onMenuStateChange?.(menuOpen, selectedCategory);
+  }, [menuOpen, selectedCategory, onMenuStateChange]);
 
   const newUnlockSet = useMemo(() => new Set(newlyUnlockedIds), [newlyUnlockedIds]);
 
@@ -168,15 +182,22 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               : 'Menu Xây dựng'
           }
           className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border text-lg shadow-xl backdrop-blur-md transition ${
-            menuOpen
-              ? 'border-amber-300/80 bg-amber-500/90 text-slate-950'
-              : 'border-white/20 bg-slate-900/80 text-white hover:bg-slate-800/90'
+            tutorialHighlight?.button === 'build_toggle'
+              ? 'border-amber-300 bg-amber-400 text-slate-950 ring-4 ring-amber-300/70 animate-pulse'
+              : menuOpen
+                ? 'border-amber-300/80 bg-amber-500/90 text-slate-950'
+                : 'border-white/20 bg-slate-900/80 text-white hover:bg-slate-800/90'
           }`}
         >
           🏗️
           {totalNewUnlocks > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-black text-slate-950 shadow ring-2 ring-slate-950 animate-pulse">
               {totalNewUnlocks}
+            </span>
+          )}
+          {tutorialHighlight?.button === 'build_toggle' && (
+            <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 text-sm font-black text-amber-300 drop-shadow animate-bounce">
+              ▲
             </span>
           )}
         </button>
@@ -277,20 +298,28 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
               <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-5">
                 {BUILD_CATEGORIES.map((cat) => {
                   const newCount = newCountByCategory[cat.id];
+                  const isTutTarget = tutorialHighlight?.category === cat.id;
                   return (
                     <button
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
                       className={`group relative flex cursor-pointer flex-col items-start rounded-xl border p-2.5 text-left transition ${
-                        newCount > 0
-                          ? 'border-amber-300/80 bg-amber-500/15 shadow-lg shadow-amber-500/10 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
-                          : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                        isTutTarget
+                          ? 'border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
+                          : newCount > 0
+                            ? 'border-amber-300/80 bg-amber-500/15 shadow-lg shadow-amber-500/10 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                            : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
                       }`}
                     >
-                      {newCount > 0 && (
+                      {newCount > 0 && !isTutTarget && (
                         <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
                           MỚI ({newCount})
+                        </span>
+                      )}
+                      {isTutTarget && (
+                        <span className="absolute right-2 top-2 rounded-full bg-amber-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-bounce">
+                          CHỌN ▼
                         </span>
                       )}
                       <span
@@ -315,6 +344,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                 {ROAD_DEFINITIONS.map((road) => {
                   const locked = road.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(road.id);
+                  const isTutTarget = !locked && tutorialHighlight?.itemId === road.id;
                   const reqText = locked
                     ? getUnlockRequirementText(road.unlockTier)
                     : '';
@@ -341,11 +371,13 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       className={`relative flex w-36 shrink-0 flex-col rounded-xl border p-2.5 text-left transition ${
                         locked
                           ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
-                          : selected
-                            ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
-                            : isNew
-                              ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
-                              : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
+                          : isTutTarget
+                            ? 'cursor-pointer border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
+                            : selected
+                              ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
+                              : isNew
+                                ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
+                                : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
                       }`}
                     >
                       {locked && (
@@ -356,7 +388,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           🔒 C{road.unlockTier}
                         </span>
                       )}
-                      {isNew && (
+                      {isTutTarget ? (
+                        <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-bounce">
+                          CHỌN ▼
+                        </span>
+                      ) : isNew && (
                         <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
                           MỚI
                         </span>
@@ -438,17 +474,25 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                 {ZONE_DEFINITIONS.map((zone) => {
                   const selected =
                     activeTool.kind === 'zone' && activeTool.zoneType === zone.id;
+                  const isTutTarget = tutorialHighlight?.itemId === zone.id;
                   return (
                     <button
                       key={zone.id}
                       type="button"
                       onClick={() => onSelectTool({ kind: 'zone', zoneType: zone.id })}
-                      className={`flex w-48 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
-                        selected
-                          ? 'border-emerald-400 bg-emerald-500/20'
-                          : 'border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
+                      className={`relative flex w-48 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                        isTutTarget
+                          ? 'border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
+                          : selected
+                            ? 'border-emerald-400 bg-emerald-500/20'
+                            : 'border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
                       }`}
                     >
+                      {isTutTarget && (
+                        <span className="absolute right-2 top-2 rounded-full bg-amber-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-bounce">
+                          CHỌN ▼
+                        </span>
+                      )}
                       <div className="mb-1.5 flex items-center gap-2">
                         <span
                           className="inline-block h-4 w-4 rounded-sm border"
@@ -479,6 +523,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                 {getStructuresByCategory(selectedCategory).map((st) => {
                   const locked = st.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(st.id);
+                  const isTutTarget = !locked && tutorialHighlight?.itemId === st.id;
                   const reqText = locked
                     ? getUnlockRequirementText(st.unlockTier)
                     : '';
@@ -505,11 +550,13 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       className={`relative flex w-40 shrink-0 flex-col items-start rounded-xl border p-2 text-left transition ${
                         locked
                           ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
-                          : selected
-                            ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
-                            : isNew
-                              ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
-                              : 'cursor-pointer border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                          : isTutTarget
+                            ? 'cursor-pointer border-amber-300 bg-amber-400/25 shadow-xl shadow-amber-500/25 ring-4 ring-amber-300/75'
+                            : selected
+                              ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
+                              : isNew
+                                ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
+                                : 'cursor-pointer border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
                       }`}
                     >
                       {locked && (
@@ -520,7 +567,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           🔒 C{st.unlockTier}
                         </span>
                       )}
-                      {isNew && (
+                      {isTutTarget ? (
+                        <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-bounce">
+                          CHỌN ▼
+                        </span>
+                      ) : isNew && (
                         <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
                           MỚI
                         </span>
