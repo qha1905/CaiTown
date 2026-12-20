@@ -1,0 +1,929 @@
+import { GAME_CONFIG } from '../config/gameConfig';
+import { getStructureDefinition } from '../data/catalog';
+
+export interface CachedSprite {
+  canvas: OffscreenCanvas | HTMLCanvasElement;
+  /** Logical CSS width at zoom = 1. */
+  logicalWidth: number;
+  /** Logical CSS height at zoom = 1. */
+  logicalHeight: number;
+  /** X offset from sprite left edge to the footprint center. */
+  anchorX: number;
+  /** Y offset from sprite top edge to the bottom-most diamond vertex of the footprint. */
+  anchorY: number;
+}
+
+type DrawCtx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+const SUPERSAMPLE = 2;
+const HW = GAME_CONFIG.tileWidth / 2;
+const HH = GAME_CONFIG.tileHeight / 2;
+
+const spriteCache = new Map<string, CachedSprite>();
+const thumbnailCache = new Map<string, string>();
+
+function createCanvas(width: number, height: number): OffscreenCanvas | HTMLCanvasElement {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    return new OffscreenCanvas(width, height);
+  }
+  const el = document.createElement('canvas');
+  el.width = width;
+  el.height = height;
+  return el;
+}
+
+function get2d(canvas: OffscreenCanvas | HTMLCanvasElement): DrawCtx | null {
+  return canvas.getContext('2d') as DrawCtx | null;
+}
+
+/**
+ * Helper: maps local footprint grid coordinates (gx, gy, zPx) into sprite canvas space.
+ * (0,0) is the top-most corner of the structure's isometric footprint.
+ */
+function createIsoProjector(originX: number, originY: number) {
+  return (gx: number, gy: number, z = 0) => ({
+    x: originX + (gx - gy) * HW,
+    y: originY + (gx + gy) * HH - z,
+  });
+}
+
+function drawIsoBox(
+  ctx: DrawCtx,
+  p: (gx: number, gy: number, z?: number) => { x: number; y: number },
+  gx: number,
+  gy: number,
+  gw: number,
+  gh: number,
+  z0: number,
+  z1: number,
+  topColor: string,
+  leftColor: string,
+  rightColor: string,
+  strokeColor?: string,
+): void {
+  const tN = p(gx, gy, z1);
+  const tE = p(gx + gw, gy, z1);
+  const tS = p(gx + gw, gy + gh, z1);
+  const tW = p(gx, gy + gh, z1);
+
+  const bE = p(gx + gw, gy, z0);
+  const bS = p(gx + gw, gy + gh, z0);
+  const bW = p(gx, gy + gh, z0);
+
+  // Left face (SW)
+  ctx.fillStyle = leftColor;
+  ctx.beginPath();
+  ctx.moveTo(tW.x, tW.y);
+  ctx.lineTo(tS.x, tS.y);
+  ctx.lineTo(bS.x, bS.y);
+  ctx.lineTo(bW.x, bW.y);
+  ctx.closePath();
+  ctx.fill();
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+
+  // Right face (SE)
+  ctx.fillStyle = rightColor;
+  ctx.beginPath();
+  ctx.moveTo(tS.x, tS.y);
+  ctx.lineTo(tE.x, tE.y);
+  ctx.lineTo(bE.x, bE.y);
+  ctx.lineTo(bS.x, bS.y);
+  ctx.closePath();
+  ctx.fill();
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+
+  // Top face
+  ctx.fillStyle = topColor;
+  ctx.beginPath();
+  ctx.moveTo(tN.x, tN.y);
+  ctx.lineTo(tE.x, tE.y);
+  ctx.lineTo(tS.x, tS.y);
+  ctx.lineTo(tW.x, tW.y);
+  ctx.closePath();
+  ctx.fill();
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+}
+
+function drawPitchedRoof(
+  ctx: DrawCtx,
+  p: (gx: number, gy: number, z?: number) => { x: number; y: number },
+  gx: number,
+  gy: number,
+  gw: number,
+  gh: number,
+  zBase: number,
+  ridgeH: number,
+  frontColor: string,
+  sideColor: string,
+  ridgeColor: string,
+): void {
+  const n = p(gx, gy, zBase);
+  const e = p(gx + gw, gy, zBase);
+  const s = p(gx + gw, gy + gh, zBase);
+  const w = p(gx, gy + gh, zBase);
+  const rA = p(gx + gw * 0.5, gy, zBase + ridgeH);
+  const rB = p(gx + gw * 0.5, gy + gh, zBase + ridgeH);
+
+  // Back-left slope
+  ctx.fillStyle = sideColor;
+  ctx.beginPath();
+  ctx.moveTo(w.x, w.y);
+  ctx.lineTo(n.x, n.y);
+  ctx.lineTo(rA.x, rA.y);
+  ctx.lineTo(rB.x, rB.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Front-right slope (lit)
+  ctx.fillStyle = frontColor;
+  ctx.beginPath();
+  ctx.moveTo(s.x, s.y);
+  ctx.lineTo(e.x, e.y);
+  ctx.lineTo(rA.x, rA.y);
+  ctx.lineTo(rB.x, rB.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Gable face (SW)
+  ctx.fillStyle = '#e8dcc8';
+  ctx.beginPath();
+  ctx.moveTo(w.x, w.y);
+  ctx.lineTo(s.x, s.y);
+  ctx.lineTo(rB.x, rB.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Roof ridge
+  ctx.strokeStyle = ridgeColor;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(rA.x, rA.y);
+  ctx.lineTo(rB.x, rB.y);
+  ctx.stroke();
+
+  // Tile line accents
+  ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+  ctx.lineWidth = 0.6;
+  for (let i = 1; i <= 3; i++) {
+    const t = i / 4;
+    const a = p(gx + gw * (0.5 + 0.5 * t), gy, zBase + ridgeH * (1 - t));
+    const b = p(gx + gw * (0.5 + 0.5 * t), gy + gh, zBase + ridgeH * (1 - t));
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+}
+
+function drawGroundBase(
+  ctx: DrawCtx,
+  p: (gx: number, gy: number, z?: number) => { x: number; y: number },
+  w: number,
+  h: number,
+  fill: string,
+  border?: string,
+): void {
+  const n = p(0, 0, 0);
+  const e = p(w, 0, 0);
+  const s = p(w, h, 0);
+  const west = p(0, h, 0);
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(n.x, n.y);
+  ctx.lineTo(e.x, e.y);
+  ctx.lineTo(s.x, s.y);
+  ctx.lineTo(west.x, west.y);
+  ctx.closePath();
+  ctx.fill();
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
+function drawTree(
+  ctx: DrawCtx,
+  x: number,
+  y: number,
+  scale = 1,
+  color = '#2f855a',
+  highlight = '#48bb78',
+): void {
+  // Soft shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x + 2 * scale, y + 1 * scale, 6 * scale, 3 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trunk
+  ctx.fillStyle = '#6b4c32';
+  ctx.fillRect(x - 1.3 * scale, y - 6 * scale, 2.6 * scale, 6 * scale);
+
+  // Canopy
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y - 9 * scale, 6 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = highlight;
+  ctx.beginPath();
+  ctx.arc(x - 1.6 * scale, y - 10.6 * scale, 3.6 * scale, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawWindowGrid(
+  ctx: DrawCtx,
+  p: (gx: number, gy: number, z?: number) => { x: number; y: number },
+  face: 'left' | 'right',
+  gx: number,
+  gy: number,
+  span: number,
+  zBottom: number,
+  zTop: number,
+  cols: number,
+  rows: number,
+  color = '#93c5fd',
+): void {
+  ctx.fillStyle = color;
+  for (let r = 0; r < rows; r++) {
+    const z = zBottom + ((r + 0.5) / rows) * (zTop - zBottom);
+    for (let c = 0; c < cols; c++) {
+      const t = (c + 0.5) / cols;
+      const pos =
+        face === 'left'
+          ? p(gx + t * span, gy, z)
+          : p(gx, gy + t * span, z);
+      ctx.beginPath();
+      ctx.moveTo(pos.x - 1.6, pos.y - 2.2);
+      ctx.lineTo(pos.x + 1.6, pos.y - 1.4);
+      ctx.lineTo(pos.x + 1.6, pos.y + 1.8);
+      ctx.lineTo(pos.x - 1.6, pos.y + 1.0);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+function drawSignPlaque(
+  ctx: DrawCtx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  bgColor: string,
+  stripeColor: string,
+): void {
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = stripeColor;
+  ctx.fillRect(x - w / 2 + 1.5, y - h / 2 + 1.5, w - 3, Math.max(1.5, h * 0.35));
+}
+
+function drawSpriteContent(
+  ctx: DrawCtx,
+  defId: string,
+  w: number,
+  h: number,
+  p: (gx: number, gy: number, z?: number) => { x: number; y: number },
+): void {
+  // Soft ambient ground shadow slightly offset right
+  const sh = p(w * 0.52, h * 0.52, 0);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(sh.x + 3, sh.y + 2, (w + h) * HW * 0.28, (w + h) * HH * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  switch (defId) {
+    case 'power_substation': {
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      drawIsoBox(ctx, p, 0.16, 0.18, 0.42, 0.42, 0, 18, '#e2e8f0', '#94a3b8', '#64748b');
+      drawIsoBox(ctx, p, 0.58, 0.25, 0.25, 0.45, 0, 12, '#64748b', '#475569', '#334155');
+      // High-voltage ceramic insulators
+      const ins1 = p(0.68, 0.36, 12);
+      const ins2 = p(0.72, 0.56, 12);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ins1.x, ins1.y);
+      ctx.lineTo(ins1.x, ins1.y - 11);
+      ctx.moveTo(ins2.x, ins2.y);
+      ctx.lineTo(ins2.x, ins2.y - 11);
+      ctx.stroke();
+      // Yellow bolt sign
+      const s = p(0.35, 0.6, 9);
+      drawSignPlaque(ctx, s.x, s.y, 10, 6, '#facc15', '#b45309');
+      break;
+    }
+
+    case 'solar_plant': {
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      for (let gx = 0.2; gx < 1.6; gx += 0.6) {
+        for (let gy = 0.22; gy < 1.6; gy += 0.55) {
+          drawIsoBox(ctx, p, gx, gy, 0.45, 0.36, 2, 8, '#1d4ed8', '#1e3a8a', '#0f172a', '#60a5fa');
+        }
+      }
+      drawIsoBox(ctx, p, 1.48, 0.2, 0.35, 0.4, 0, 14, '#f8fafc', '#cbd5e1', '#94a3b8');
+      const bolt = p(1.65, 0.6, 7);
+      drawSignPlaque(ctx, bolt.x, bolt.y, 9, 5, '#22c55e', '#facc15');
+      break;
+    }
+
+    case 'water_tower': {
+      drawGroundBase(ctx, p, w, h, '#bbf7d0', '#4ade80');
+      const base = p(0.5, 0.5, 0);
+      // Four steel legs
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      for (const ox of [-9, -3, 3, 9]) {
+        ctx.beginPath();
+        ctx.moveTo(base.x + ox, base.y + Math.abs(ox) * 0.2);
+        ctx.lineTo(base.x + ox * 0.65, base.y - 26);
+        ctx.stroke();
+      }
+      // Tank cylinder
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(base.x - 11, base.y - 40, 22, 16);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(base.x - 11, base.y - 40, 11, 16);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.ellipse(base.x, base.y - 40, 11, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.ellipse(base.x, base.y - 24, 11, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // White stripe
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(base.x - 11, base.y - 33, 22, 3);
+      break;
+    }
+
+    case 'pump_station': {
+      drawGroundBase(ctx, p, w, h, '#94a3b8', '#475569');
+      drawIsoBox(ctx, p, 0.16, 0.18, 0.66, 0.55, 0, 16, '#0ea5e9', '#e2e8f0', '#cbd5e1', '#334155');
+      // Blue water intake pipes
+      const pipe = p(0.5, 0.85, 6);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(pipe.x - 8, pipe.y - 4, 16, 6);
+      const roof = p(0.45, 0.45, 22);
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.arc(roof.x, roof.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.arc(roof.x - 2, roof.y - 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'retention_lake': {
+      drawGroundBase(ctx, p, w, h, '#4ade80', '#16a34a');
+      // Deep blue basin
+      const n = p(0.2, 0.2, 0);
+      const e = p(1.8, 0.2, 0);
+      const s = p(1.8, 1.8, 0);
+      const west = p(0.2, 1.8, 0);
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.moveTo(n.x, n.y);
+      ctx.lineTo(e.x, e.y);
+      ctx.lineTo(s.x, s.y);
+      ctx.lineTo(west.x, west.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      // Shimmer ripples
+      const c = p(1, 1, 0);
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.7)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 20, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const t1 = p(0.15, 1.75, 0);
+      const t2 = p(1.85, 0.2, 0);
+      drawTree(ctx, t1.x, t1.y, 0.9);
+      drawTree(ctx, t2.x, t2.y, 0.85);
+      break;
+    }
+
+    case 'waste_plant': {
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      drawIsoBox(ctx, p, 0.18, 0.22, 0.95, 1.0, 0, 22, '#94a3b8', '#e2e8f0', '#94a3b8');
+      drawPitchedRoof(ctx, p, 0.18, 0.22, 0.95, 1.0, 22, 10, '#65a30d', '#4d7c0f', '#365314');
+      drawIsoBox(ctx, p, 1.25, 0.35, 0.5, 0.5, 0, 34, '#e2e8f0', '#cbd5e1', '#94a3b8');
+      const stack = p(1.5, 0.6, 36);
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.ellipse(stack.x, stack.y, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'park_small': {
+      drawGroundBase(ctx, p, w, h, '#4ade80', '#16a34a');
+      // Curved stone walkway
+      const c = p(0.5, 0.5, 0);
+      ctx.fillStyle = '#e7e5e4';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Fountain center
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const t1 = p(0.24, 0.28, 0);
+      const t2 = p(0.76, 0.3, 0);
+      const t3 = p(0.28, 0.78, 0);
+      drawTree(ctx, t1.x, t1.y, 0.85, '#15803d', '#4ade80');
+      drawTree(ctx, t2.x, t2.y, 0.8, '#166534', '#86efac');
+      drawTree(ctx, t3.x, t3.y, 0.72, '#15803d', '#4ade80');
+      break;
+    }
+
+    case 'lotus_park': {
+      drawGroundBase(ctx, p, w, h, '#86efac', '#16a34a');
+      const c = p(1, 1, 0);
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 34, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Lotus pads & pink blooms
+      for (const [ox, oy] of [[-14, -3], [12, 4], [2, -6], [-4, 6], [18, -3]]) {
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.ellipse(c.x + ox, c.y + oy, 5, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(c.x + ox, c.y + oy - 1.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Small wooden pavilion
+      drawIsoBox(ctx, p, 0.72, 0.72, 0.56, 0.56, 0, 12, '#fef08a', '#92400e', '#78350f');
+      drawPitchedRoof(ctx, p, 0.64, 0.64, 0.72, 0.72, 12, 12, '#dc2626', '#991b1b', '#fbbf24');
+      const t1 = p(0.25, 1.7, 0);
+      const t2 = p(1.75, 0.25, 0);
+      drawTree(ctx, t1.x, t1.y, 1.0, '#166534', '#4ade80');
+      drawTree(ctx, t2.x, t2.y, 0.95, '#15803d', '#86efac');
+      break;
+    }
+
+    case 'traditional_market': {
+      drawGroundBase(ctx, p, w, h, '#e7e5e4', '#a8a29e');
+      drawIsoBox(ctx, p, 0.2, 0.25, 1.6, 1.4, 0, 18, '#fef3c7', '#fde68a', '#eab308');
+      drawPitchedRoof(ctx, p, 0.14, 0.18, 1.72, 1.54, 18, 16, '#c2410c', '#9a3412', '#fbbf24');
+      // Colorful Vietnamese market awnings
+      const a1 = p(0.5, 1.72, 8);
+      const a2 = p(1.1, 1.72, 8);
+      drawSignPlaque(ctx, a1.x, a1.y, 16, 6, '#ef4444', '#fef08a');
+      drawSignPlaque(ctx, a2.x, a2.y, 16, 6, '#0ea5e9', '#ffffff');
+      const sign = p(1.0, 1.74, 17);
+      drawSignPlaque(ctx, sign.x, sign.y, 24, 7, '#b91c1c', '#facc15');
+      break;
+    }
+
+    case 'clinic': {
+      drawGroundBase(ctx, p, w, h, '#f1f5f9', '#cbd5e1');
+      drawIsoBox(ctx, p, 0.15, 0.15, 0.7, 0.7, 0, 24, '#f8fafc', '#ffffff', '#e2e8f0', '#94a3b8');
+      drawWindowGrid(ctx, p, 'left', 0.15, 0.85, 0.7, 5, 20, 2, 2, '#60a5fa');
+      // Red cross sign
+      const cross = p(0.5, 0.86, 18);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(cross.x - 4, cross.y - 1.5, 8, 3);
+      ctx.fillRect(cross.x - 1.5, cross.y - 4, 3, 8);
+      break;
+    }
+
+    case 'fire_station': {
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      drawIsoBox(ctx, p, 0.12, 0.16, 0.76, 0.68, 0, 22, '#ef4444', '#f8fafc', '#e2e8f0');
+      drawIsoBox(ctx, p, 0.12, 0.16, 0.76, 0.68, 22, 26, '#dc2626', '#b91c1c', '#991b1b');
+      // Garage bay doors
+      const bay = p(0.5, 0.85, 6);
+      drawSignPlaque(ctx, bay.x, bay.y, 16, 10, '#334155', '#ef4444');
+      break;
+    }
+
+    case 'school': {
+      drawGroundBase(ctx, p, w, h, '#bbf7d0', '#4ade80');
+      // Main classic yellow Vietnamese school block
+      drawIsoBox(ctx, p, 0.18, 0.25, 1.64, 0.7, 0, 26, '#fef08a', '#fde047', '#eab308', '#ca8a04');
+      drawPitchedRoof(ctx, p, 0.14, 0.22, 1.72, 0.76, 26, 13, '#dc2626', '#991b1b', '#facc15');
+      drawWindowGrid(ctx, p, 'left', 0.2, 0.96, 1.55, 6, 22, 5, 2, '#0284c7');
+      // Courtyard flagpole
+      const fp = p(1.0, 1.48, 0);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(fp.x, fp.y);
+      ctx.lineTo(fp.x, fp.y - 26);
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(fp.x, fp.y - 26, 10, 6);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(fp.x + 3.5, fp.y - 24, 3, 2);
+      const t = p(0.25, 1.68, 0);
+      drawTree(ctx, t.x, t.y, 0.9);
+      break;
+    }
+
+    case 'hospital': {
+      drawGroundBase(ctx, p, w, h, '#f1f5f9', '#94a3b8');
+      drawIsoBox(ctx, p, 0.22, 0.22, 1.56, 1.32, 0, 42, '#f8fafc', '#ffffff', '#dbeafe', '#94a3b8');
+      drawIsoBox(ctx, p, 0.55, 0.45, 0.9, 0.8, 42, 56, '#e2e8f0', '#f8fafc', '#cbd5e1');
+      drawWindowGrid(ctx, p, 'left', 0.25, 1.54, 1.45, 8, 38, 5, 4, '#38bdf8');
+      drawWindowGrid(ctx, p, 'right', 1.78, 0.25, 1.25, 8, 38, 4, 4, '#60a5fa');
+      const cross = p(1.0, 1.55, 48);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(cross.x - 6, cross.y - 2, 12, 4);
+      ctx.fillRect(cross.x - 2, cross.y - 6, 4, 12);
+      break;
+    }
+
+    case 'university': {
+      drawGroundBase(ctx, p, w, h, '#86efac', '#16a34a');
+      // Grand U-shaped Vietnamese university complex
+      drawIsoBox(ctx, p, 0.25, 0.25, 2.5, 0.9, 0, 34, '#fef3c7', '#fde68a', '#eab308');
+      drawPitchedRoof(ctx, p, 0.2, 0.2, 2.6, 1.0, 34, 16, '#b91c1c', '#7f1d1d', '#fbbf24');
+      drawIsoBox(ctx, p, 0.25, 1.15, 0.8, 1.35, 0, 26, '#fef3c7', '#fde68a', '#eab308');
+      drawPitchedRoof(ctx, p, 0.2, 1.15, 0.9, 1.4, 26, 12, '#b91c1c', '#7f1d1d', '#fbbf24');
+      drawIsoBox(ctx, p, 1.95, 1.15, 0.8, 1.35, 0, 26, '#fef3c7', '#fde68a', '#eab308');
+      drawPitchedRoof(ctx, p, 1.9, 1.15, 0.9, 1.4, 26, 12, '#b91c1c', '#7f1d1d', '#fbbf24');
+      drawWindowGrid(ctx, p, 'left', 0.3, 1.16, 2.3, 8, 30, 7, 2, '#0284c7');
+      const t1 = p(1.5, 2.2, 0);
+      const t2 = p(1.2, 1.8, 0);
+      drawTree(ctx, t1.x, t1.y, 1.05);
+      drawTree(ctx, t2.x, t2.y, 0.9);
+      break;
+    }
+
+    case 'one_pillar_pagoda': {
+      drawGroundBase(ctx, p, w, h, '#0ea5e9', '#bae6fd');
+      // Stone lotus pillar
+      const center = p(0.5, 0.5, 0);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(center.x - 4, center.y - 18, 8, 18);
+      // Pagoda wooden body
+      drawIsoBox(ctx, p, 0.26, 0.26, 0.48, 0.48, 16, 28, '#fef08a', '#991b1b', '#7f1d1d');
+      // Curved multi-tier roof
+      drawPitchedRoof(ctx, p, 0.14, 0.14, 0.72, 0.72, 28, 14, '#c2410c', '#9a3412', '#facc15');
+      // Golden spire
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y - 42);
+      ctx.lineTo(center.x, center.y - 52);
+      ctx.stroke();
+      break;
+    }
+
+    case 'ben_thanh_market': {
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      // Market hall body
+      drawIsoBox(ctx, p, 0.22, 0.25, 2.56, 2.3, 0, 26, '#fef3c7', '#fde68a', '#eab308', '#ca8a04');
+      drawPitchedRoof(ctx, p, 0.18, 0.2, 2.64, 2.4, 26, 18, '#b45309', '#92400e', '#facc15');
+      // Iconic clock tower at front gate
+      drawIsoBox(ctx, p, 1.08, 2.15, 0.84, 0.65, 0, 56, '#fef9c3', '#fde047', '#eab308');
+      drawPitchedRoof(ctx, p, 1.02, 2.1, 0.96, 0.75, 56, 14, '#dc2626', '#991b1b', '#facc15');
+      // Clock face
+      const clk = p(1.5, 2.8, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(clk.x, clk.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(clk.x, clk.y);
+      ctx.lineTo(clk.x, clk.y - 4.5);
+      ctx.moveTo(clk.x, clk.y);
+      ctx.lineTo(clk.x + 3.2, clk.y + 1.5);
+      ctx.stroke();
+      // Main arch sign
+      const arch = p(1.5, 2.82, 16);
+      drawSignPlaque(ctx, arch.x, arch.y, 26, 8, '#7f1d1d', '#facc15');
+      break;
+    }
+
+    case 'dragon_bridge': {
+      drawGroundBase(ctx, p, w, h, '#0284c7', '#38bdf8');
+      // Bridge deck diagonally across plaza
+      drawIsoBox(ctx, p, 0.15, 0.95, 2.7, 1.05, 8, 15, '#e2e8f0', '#94a3b8', '#64748b');
+      // Golden dragon wave arches
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const d0 = p(0.3, 1.48, 16);
+      const d1 = p(0.95, 1.48, 52);
+      const d2 = p(1.55, 1.48, 22);
+      const d3 = p(2.15, 1.48, 58);
+      const d4 = p(2.75, 1.48, 28);
+      ctx.moveTo(d0.x, d0.y);
+      ctx.quadraticCurveTo(d1.x, d1.y, d2.x, d2.y);
+      ctx.quadraticCurveTo(d3.x, d3.y, d4.x, d4.y);
+      ctx.stroke();
+      // Highlight spine
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Dragon head accent
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.arc(d4.x, d4.y - 3, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(d4.x + 2, d4.y - 4, 2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'landmark_81': {
+      drawGroundBase(ctx, p, w, h, '#86efac', '#16a34a');
+      drawIsoBox(ctx, p, 0.35, 0.35, 2.3, 2.3, 0, 22, '#cbd5e1', '#e2e8f0', '#94a3b8');
+      // Bundled-bamboo staggered glass towers
+      const modules: Array<[number, number, number, number, number]> = [
+        [0.65, 0.65, 0.55, 0.55, 72],
+        [1.2, 0.65, 0.55, 0.55, 96],
+        [1.75, 0.65, 0.55, 0.55, 62],
+        [0.65, 1.2, 0.55, 0.55, 114],
+        [1.2, 1.2, 0.55, 0.55, 168], // central crown
+        [1.75, 1.2, 0.55, 0.55, 108],
+        [0.65, 1.75, 0.55, 0.55, 66],
+        [1.2, 1.75, 0.55, 0.55, 92],
+        [1.75, 1.75, 0.55, 0.55, 78],
+      ];
+      for (const [mx, my, mw, mh, mz] of modules) {
+        drawIsoBox(ctx, p, mx, my, mw, mh, 22, mz, '#bae6fd', '#38bdf8', '#0284c7', '#e0f2fe');
+      }
+      // Glowing spire
+      const tip = p(1.47, 1.47, 168);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tip.x, tip.y);
+      ctx.lineTo(tip.x, tip.y - 34);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y - 35, 3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'police_station': {
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      // Main police building (cream walls + blue badge trim)
+      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 0, 22, '#f8fafc', '#e2e8f0', '#cbd5e1', '#475569');
+      // Roof overhang
+      drawIsoBox(ctx, p, 0.1, 0.1, 0.8, 0.8, 22, 26, '#1d4ed8', '#1e40af', '#1e3a8a');
+      // Red/blue police beacon sign on top
+      drawIsoBox(ctx, p, 0.34, 0.34, 0.32, 0.18, 26, 30, '#ef4444', '#dc2626', '#2563eb');
+      // Windows
+      const wp1 = p(0.3, 0.86, 12);
+      const wp2 = p(0.62, 0.86, 12);
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(wp1.x - 3, wp1.y - 3, 5, 5);
+      ctx.fillRect(wp2.x - 3, wp2.y - 3, 5, 5);
+      // Entrance door
+      const dp = p(0.5, 0.86, 4);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(dp.x - 3, dp.y - 4, 6, 8);
+      break;
+    }
+
+    case 'zone_res_1': {
+      // Nhà cấp 4 mái ngói đỏ có sân trước
+      drawGroundBase(ctx, p, w, h, '#bbf7d0', '#4ade80');
+      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.56, 0, 12, '#fef3c7', '#fde68a', '#f5d0a9', '#b45309');
+      drawPitchedRoof(ctx, p, 0.14, 0.14, 0.72, 0.64, 12, 11, '#ef4444', '#dc2626', '#b91c1c');
+      const d = p(0.5, 0.74, 3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(d.x - 2.5, d.y - 3.5, 5, 7);
+      break;
+    }
+
+    case 'zone_res_2': {
+      // Nhà ống phố thị 3 tầng có ban công và bồn nước inox
+      drawGroundBase(ctx, p, w, h, '#d1fae5', '#34d399');
+      drawIsoBox(ctx, p, 0.22, 0.16, 0.56, 0.66, 0, 32, '#f1f5f9', '#fef9c3', '#e2e8f0', '#64748b');
+      // Accent facade trim & balconies
+      drawIsoBox(ctx, p, 0.2, 0.76, 0.6, 0.08, 12, 14, '#16a34a', '#15803d', '#166534');
+      drawIsoBox(ctx, p, 0.2, 0.76, 0.6, 0.08, 22, 24, '#16a34a', '#15803d', '#166534');
+      // Stainless steel water tank (bồn nước inox) on roof
+      drawIsoBox(ctx, p, 0.28, 0.22, 0.2, 0.2, 32, 39, '#e2e8f0', '#cbd5e1', '#94a3b8');
+      break;
+    }
+
+    case 'zone_res_3': {
+      // Chung cư cao tầng hiện đại Việt Nam
+      drawGroundBase(ctx, p, w, h, '#dcfce7', '#22c55e');
+      drawIsoBox(ctx, p, 0.15, 0.15, 0.7, 0.7, 0, 10, '#e2e8f0', '#cbd5e1', '#94a3b8');
+      drawIsoBox(ctx, p, 0.2, 0.2, 0.6, 0.6, 10, 62, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
+      // Horizontal floor window bands
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      for (let z = 18; z <= 56; z += 8) {
+        const a = p(0.22, 0.8, z);
+        const b = p(0.78, 0.8, z);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        const c = p(0.8, 0.22, z);
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.stroke();
+      }
+      // Rooftop mechanical crown
+      drawIsoBox(ctx, p, 0.34, 0.34, 0.32, 0.32, 62, 69, '#334155', '#475569', '#1e293b');
+      break;
+    }
+
+    case 'zone_com_1': {
+      // Tạp hóa & quán cà phê mái hiên sọc
+      drawGroundBase(ctx, p, w, h, '#dbeafe', '#60a5fa');
+      drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 0, 15, '#e0f2fe', '#fef3c7', '#fde68a', '#0284c7');
+      // Awning (mái hiên)
+      drawIsoBox(ctx, p, 0.15, 0.72, 0.7, 0.16, 7, 9, '#ef4444', '#dc2626', '#2563eb');
+      // Roof sign board
+      drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.12, 15, 20, '#38bdf8', '#0284c7', '#0369a1');
+      break;
+    }
+
+    case 'zone_com_2': {
+      // Shophouse thương mại 3 tầng
+      drawGroundBase(ctx, p, w, h, '#bfdbfe', '#3b82f6');
+      drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 0, 34, '#e2e8f0', '#dbeafe', '#bfdbfe', '#2563eb');
+      // Bright commercial signage strip
+      drawIsoBox(ctx, p, 0.14, 0.76, 0.72, 0.1, 12, 16, '#fbbf24', '#f59e0b', '#d97706');
+      // Rooftop glass edge
+      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 34, 37, '#1d4ed8', '#1e40af', '#1e3a8a');
+      break;
+    }
+
+    case 'zone_com_3': {
+      // Trung tâm thương mại kính hiện đại
+      drawGroundBase(ctx, p, w, h, '#dbeafe', '#2563eb');
+      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 14, '#cbd5e1', '#94a3b8', '#64748b');
+      drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 14, 58, '#bae6fd', '#38bdf8', '#0284c7', '#0369a1');
+      drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.52, 58, 72, '#e0f2fe', '#0ea5e9', '#0369a1', '#075985');
+      // Golden logo accent
+      const lp = p(0.5, 0.84, 50);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'zone_ind_1': {
+      // Xưởng thủ công mái tôn
+      drawGroundBase(ctx, p, w, h, '#fef3c7', '#f59e0b');
+      drawIsoBox(ctx, p, 0.14, 0.18, 0.72, 0.64, 0, 14, '#94a3b8', '#cbd5e1', '#94a3b8', '#475569');
+      drawPitchedRoof(ctx, p, 0.12, 0.16, 0.76, 0.68, 14, 7, '#64748b', '#475569', '#334155');
+      break;
+    }
+
+    case 'zone_ind_2': {
+      // Kho bãi sản xuất
+      drawGroundBase(ctx, p, w, h, '#fde68a', '#d97706');
+      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 22, '#94a3b8', '#e2e8f0', '#94a3b8', '#475569');
+      drawIsoBox(ctx, p, 0.16, 0.16, 0.34, 0.34, 22, 28, '#475569', '#334155', '#1e293b');
+      // Cargo door
+      const gd = p(0.55, 0.88, 6);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(gd.x - 5, gd.y - 6, 10, 10);
+      break;
+    }
+
+    case 'zone_ind_3': {
+      // Nhà máy công nghiệp có ống khói
+      drawGroundBase(ctx, p, w, h, '#fcd34d', '#b45309');
+      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.68, 0, 26, '#64748b', '#94a3b8', '#475569', '#1e293b');
+      // Tall smokestack
+      drawIsoBox(ctx, p, 0.64, 0.18, 0.18, 0.18, 26, 56, '#e2e8f0', '#94a3b8', '#64748b');
+      // Red warning stripe on smokestack
+      drawIsoBox(ctx, p, 0.64, 0.18, 0.18, 0.18, 46, 50, '#ef4444', '#dc2626', '#b91c1c');
+      // Tiny smoke puff
+      const sp = p(0.73, 0.27, 62);
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
+      ctx.arc(sp.x + 6, sp.y - 4, 4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    default: {
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      drawIsoBox(ctx, p, 0.2, 0.2, w - 0.4, h - 0.4, 0, 24, '#f8fafc', '#cbd5e1', '#94a3b8');
+    }
+  }
+}
+
+export function getStructureSprite(defId: string): CachedSprite {
+  const existing = spriteCache.get(defId);
+  if (existing) return existing;
+
+  const def = getStructureDefinition(defId);
+  const w = def.width;
+  const h = def.height;
+  const extraTop =
+    defId === 'landmark_81'
+      ? 220
+      : defId === 'ben_thanh_market' || defId === 'dragon_bridge' || defId === 'university'
+        ? 95
+        : defId === 'zone_res_3' || defId === 'zone_com_3' || defId === 'zone_ind_3'
+          ? 88
+          : Math.max(w, h) === 2
+            ? 78
+            : 62;
+
+  const logicalWidth = (w + h) * HW + 28;
+  const logicalHeight = (w + h) * HH + extraTop + 20;
+  const anchorX = logicalWidth / 2;
+  const anchorY = logicalHeight - 10;
+
+  // Compute origin (top vertex of footprint) so bottom vertex lands at (anchorX, anchorY)
+  const originX = anchorX;
+  const originY = anchorY - (w + h) * HH;
+
+  const canvas = createCanvas(
+    Math.ceil(logicalWidth * SUPERSAMPLE),
+    Math.ceil(logicalHeight * SUPERSAMPLE),
+  );
+  const ctx = get2d(canvas);
+  if (ctx) {
+    ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
+    const projector = createIsoProjector(originX, originY);
+    drawSpriteContent(ctx, defId, w, h, projector);
+  }
+
+  const sprite: CachedSprite = {
+    canvas,
+    logicalWidth,
+    logicalHeight,
+    anchorX,
+    anchorY,
+  };
+  spriteCache.set(defId, sprite);
+  return sprite;
+}
+
+/**
+ * Draws a cached structure sprite scaled cleanly into an HTML thumbnail canvas
+ * for the hierarchical Build Menu.
+ */
+export function renderStructureThumbnail(
+  canvas: HTMLCanvasElement,
+  defId: string,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const sprite = getStructureSprite(defId);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const scale = Math.min(
+    (canvas.width - 4) / sprite.logicalWidth,
+    (canvas.height - 4) / sprite.logicalHeight,
+  );
+  const dw = sprite.logicalWidth * scale;
+  const dh = sprite.logicalHeight * scale;
+  const dx = (canvas.width - dw) / 2;
+  const dy = (canvas.height - dh) / 2;
+  ctx.drawImage(sprite.canvas as CanvasImageSource, dx, dy, dw, dh);
+}
+
+export function getStructureThumbnailDataUrl(defId: string): string {
+  const cached = thumbnailCache.get(defId);
+  if (cached) return cached;
+  if (typeof document === 'undefined') return '';
+  const el = document.createElement('canvas');
+  el.width = 72;
+  el.height = 72;
+  renderStructureThumbnail(el, defId);
+  const url = el.toDataURL('image/png');
+  thumbnailCache.set(defId, url);
+  return url;
+}

@@ -1,0 +1,488 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BUILD_CATEGORIES,
+  DRAIN_UPGRADE,
+  EMBANKMENT_DEF,
+  ROAD_DEFINITIONS,
+  ZONE_DEFINITIONS,
+  getRoadDefinition,
+  getStructureDefinition,
+  getStructuresByCategory,
+  getZoneDefinition,
+} from '../data/catalog';
+import { getUnlockRequirementText } from '../engine/progression';
+import { renderStructureThumbnail } from '../renderer/spriteCache';
+import type { BuildCategoryId, CityTier, ToolSelection } from '../types/city';
+
+interface BuildMenuProps {
+  budget: number;
+  cityTier: CityTier;
+  activeTool: ToolSelection;
+  onSelectTool: (tool: ToolSelection) => void;
+}
+
+const StructureThumb: React.FC<{ defId: string }> = ({ defId }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (ref.current) {
+      renderStructureThumbnail(ref.current, defId);
+    }
+  }, [defId]);
+
+  return <canvas ref={ref} width={56} height={56} className="h-12 w-12 shrink-0" />;
+};
+
+function getActiveToolLabel(tool: ToolSelection): string | null {
+  switch (tool.kind) {
+    case 'none':
+      return null;
+    case 'inspect':
+      return 'Kiểm tra ô (nhấn vào ô để xem thông tin chi tiết)';
+    case 'bulldoze':
+      return 'Phá dỡ (kéo để xóa nhiều ô · hoàn 50%)';
+    case 'road': {
+      const def = getRoadDefinition(tool.roadType);
+      return `${def.name} (${def.cost.toLocaleString('vi-VN')} VNĐ)`;
+    }
+    case 'drain':
+      return `${DRAIN_UPGRADE.name} (${DRAIN_UPGRADE.costPerLevel} VNĐ/cấp · đặt lên Đường)`;
+    case 'embankment':
+      return `${EMBANKMENT_DEF.name} (${EMBANKMENT_DEF.cost} VNĐ · dọc bờ nước)`;
+    case 'zone': {
+      const def = getZoneDefinition(tool.zoneType);
+      return `${def.name} (${def.cost} VNĐ/ô)`;
+    }
+    case 'structure': {
+      const def = getStructureDefinition(tool.defId);
+      return `${def.name} · ${def.width}×${def.height} (${def.cost.toLocaleString('vi-VN')} VNĐ)`;
+    }
+  }
+}
+
+export const BuildMenu: React.FC<BuildMenuProps> = ({
+  budget,
+  cityTier,
+  activeTool,
+  onSelectTool,
+}) => {
+  const [menuOpen, setMenuOpen] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<BuildCategoryId | null>(null);
+
+  const activeCategoryDef = useMemo(
+    () => BUILD_CATEGORIES.find((c) => c.id === selectedCategory) ?? null,
+    [selectedCategory],
+  );
+
+  const activeItemName = useMemo(() => {
+    switch (activeTool.kind) {
+      case 'road':
+        return getRoadDefinition(activeTool.roadType).name;
+      case 'drain':
+        return DRAIN_UPGRADE.name;
+      case 'embankment':
+        return EMBANKMENT_DEF.name;
+      case 'zone':
+        return getZoneDefinition(activeTool.zoneType).name;
+      case 'structure':
+        return getStructureDefinition(activeTool.defId).name;
+      default:
+        return null;
+    }
+  }, [activeTool]);
+
+  const activeToolLabel = getActiveToolLabel(activeTool);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (activeTool.kind !== 'none') {
+          onSelectTool({ kind: 'none' });
+        } else if (selectedCategory !== null) {
+          setSelectedCategory(null);
+        } else if (menuOpen) {
+          setMenuOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTool.kind, menuOpen, onSelectTool, selectedCategory]);
+
+  const handleToggleBuildMenu = () => {
+    setMenuOpen((prev) => !prev);
+  };
+
+  return (
+    <>
+      {/* Left Floating Toolbar */}
+      <div className="pointer-events-auto fixed left-4 top-24 z-20 flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={handleToggleBuildMenu}
+          title="Menu Xây dựng"
+          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border text-lg shadow-xl backdrop-blur-md transition ${
+            menuOpen
+              ? 'border-amber-300/80 bg-amber-500/90 text-slate-950'
+              : 'border-white/20 bg-slate-900/80 text-white hover:bg-slate-800/90'
+          }`}
+        >
+          🏗️
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            onSelectTool(activeTool.kind === 'bulldoze' ? { kind: 'none' } : { kind: 'bulldoze' })
+          }
+          title="Phá dỡ (kéo xóa nhiều ô, hoàn 50%)"
+          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border text-lg shadow-xl backdrop-blur-md transition ${
+            activeTool.kind === 'bulldoze'
+              ? 'border-red-400 bg-red-600/90 text-white'
+              : 'border-white/20 bg-slate-900/80 text-white hover:bg-slate-800/90'
+          }`}
+        >
+          🚧
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            onSelectTool(activeTool.kind === 'inspect' ? { kind: 'none' } : { kind: 'inspect' })
+          }
+          title="Kiểm tra ô (kính lúp)"
+          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border text-lg shadow-xl backdrop-blur-md transition ${
+            activeTool.kind === 'inspect'
+              ? 'border-sky-300 bg-sky-500/90 text-slate-950'
+              : 'border-white/20 bg-slate-900/80 text-white hover:bg-slate-800/90'
+          }`}
+        >
+          🔍
+        </button>
+
+        {activeTool.kind !== 'none' && (
+          <button
+            type="button"
+            onClick={() => onSelectTool({ kind: 'none' })}
+            title="Hủy công cụ (Esc)"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-white/25 bg-slate-900/85 text-sm font-bold text-slate-200 shadow-xl backdrop-blur-md transition hover:bg-slate-700"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+
+      {/* Collapsible Top-Down Breadcrumb Build Menu */}
+      {menuOpen && (
+        <div className="pointer-events-auto fixed left-18 right-4 top-20 z-20 mx-auto max-w-4xl">
+          <div className="overflow-hidden rounded-2xl border border-white/20 bg-slate-900/85 text-white shadow-2xl backdrop-blur-md">
+            {/* Breadcrumb Bar */}
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory(null)}
+                  className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
+                    selectedCategory === null
+                      ? 'bg-amber-400/20 text-amber-300'
+                      : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Tất cả
+                </button>
+                {activeCategoryDef && (
+                  <>
+                    <span className="text-white/35">›</span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTool({ kind: 'none' })}
+                      className="cursor-pointer rounded-md px-2 py-0.5 font-semibold text-amber-300 hover:bg-white/10"
+                    >
+                      {activeCategoryDef.name}
+                    </button>
+                  </>
+                )}
+                {activeItemName && (
+                  <>
+                    <span className="text-white/35">›</span>
+                    <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 font-semibold text-emerald-300">
+                      {activeItemName}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                className="cursor-pointer rounded-lg px-2 py-0.5 text-xs text-white/60 transition hover:bg-white/10 hover:text-white"
+              >
+                Thu gọn ▲
+              </button>
+            </div>
+
+            {/* Category List (Level 1) */}
+            {selectedCategory === null && (
+              <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-5">
+                {BUILD_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className="group flex cursor-pointer flex-col items-start rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition hover:border-amber-300/60 hover:bg-white/10"
+                  >
+                    <span
+                      className="mb-1.5 inline-block h-2 w-8 rounded-full"
+                      style={{ backgroundColor: cat.accent }}
+                    />
+                    <span className="text-xs font-bold text-white group-hover:text-amber-300">
+                      {cat.name}
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-sky-100/65">
+                      {cat.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Traffic Items */}
+            {selectedCategory === 'traffic' && (
+              <div className="flex gap-2 overflow-x-auto p-3">
+                {ROAD_DEFINITIONS.map((road) => {
+                  const locked = road.unlockTier > cityTier;
+                  const reqText = locked
+                    ? getUnlockRequirementText(road.unlockTier)
+                    : '';
+                  const selected =
+                    !locked &&
+                    activeTool.kind === 'road' &&
+                    activeTool.roadType === road.id;
+                  const affordable = budget >= road.cost;
+                  return (
+                    <button
+                      key={road.id}
+                      type="button"
+                      aria-disabled={locked}
+                      title={
+                        locked
+                          ? `🔒 Mở khóa ở ${reqText}`
+                          : `${road.name} — ${road.description}`
+                      }
+                      onClick={() => {
+                        if (locked) return;
+                        onSelectTool({ kind: 'road', roadType: road.id });
+                      }}
+                      className={`relative flex w-36 shrink-0 flex-col rounded-xl border p-2.5 text-left transition ${
+                        locked
+                          ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
+                          : selected
+                            ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
+                            : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
+                      }`}
+                    >
+                      {locked && (
+                        <span
+                          className="absolute right-1.5 top-1.5 rounded-md bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                          title={`Mở khóa ở ${reqText}`}
+                        >
+                          🔒 C{road.unlockTier}
+                        </span>
+                      )}
+                      <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-white/10 bg-slate-950/40">
+                        <div
+                          className="h-3.5 w-20 rounded-sm border-y-2"
+                          style={{
+                            backgroundColor: road.asphaltColor,
+                            borderColor: road.shoulderColor,
+                          }}
+                        />
+                      </div>
+                      <span className="truncate text-xs font-bold text-white">{road.name}</span>
+                      {locked ? (
+                        <span className="mt-0.5 truncate text-[10px] font-semibold text-amber-200/90">
+                          {reqText}
+                        </span>
+                      ) : (
+                        <span
+                          className={`mt-0.5 text-[11px] font-semibold ${
+                            affordable ? 'text-amber-300' : 'text-red-400'
+                          }`}
+                        >
+                          {road.cost.toLocaleString('vi-VN')} VNĐ
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {/* Inline Drain Upgrade */}
+                <button
+                  type="button"
+                  onClick={() => onSelectTool({ kind: 'drain' })}
+                  className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                    activeTool.kind === 'drain'
+                      ? 'border-sky-400 bg-sky-500/25'
+                      : 'border-white/10 bg-white/5 hover:border-sky-300/50 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-950/50 text-sm font-bold text-sky-300">
+                    Cống ngầm (C1–C3)
+                  </div>
+                  <span className="truncate text-xs font-bold text-white">
+                    {DRAIN_UPGRADE.name}
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-semibold text-sky-300">
+                    {DRAIN_UPGRADE.costPerLevel} VNĐ/cấp · trên Đường
+                  </span>
+                </button>
+
+                {/* Waterfront Embankment */}
+                <button
+                  type="button"
+                  onClick={() => onSelectTool({ kind: 'embankment' })}
+                  className={`flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                    activeTool.kind === 'embankment'
+                      ? 'border-cyan-400 bg-cyan-500/25'
+                      : 'border-white/10 bg-white/5 hover:border-cyan-300/50 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="mb-1.5 flex h-9 items-center justify-center rounded-lg border border-slate-400/30 bg-slate-800/70 text-xs font-bold text-slate-200">
+                    Kè đá bờ sông
+                  </div>
+                  <span className="truncate text-xs font-bold text-white">
+                    {EMBANKMENT_DEF.name}
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-semibold text-amber-300">
+                    {EMBANKMENT_DEF.cost} VNĐ · ven nước
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {/* Zone Items */}
+            {selectedCategory === 'zone' && (
+              <div className="flex gap-2 overflow-x-auto p-3">
+                {ZONE_DEFINITIONS.map((zone) => {
+                  const selected =
+                    activeTool.kind === 'zone' && activeTool.zoneType === zone.id;
+                  return (
+                    <button
+                      key={zone.id}
+                      type="button"
+                      onClick={() => onSelectTool({ kind: 'zone', zoneType: zone.id })}
+                      className={`flex w-48 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                        selected
+                          ? 'border-emerald-400 bg-emerald-500/20'
+                          : 'border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="mb-1.5 flex items-center gap-2">
+                        <span
+                          className="inline-block h-4 w-4 rounded-sm border"
+                          style={{
+                            backgroundColor: zone.fillColor,
+                            borderColor: zone.borderColor,
+                          }}
+                        />
+                        <span className="text-xs font-bold text-white">{zone.name}</span>
+                      </div>
+                      <span className="line-clamp-2 text-[10px] text-sky-100/70">
+                        {zone.description}
+                      </span>
+                      <span className="mt-1 text-[11px] font-semibold text-amber-300">
+                        {zone.cost} VNĐ/ô
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Structure Categories (Utility, Service, Landmark) */}
+            {(selectedCategory === 'utility' ||
+              selectedCategory === 'service' ||
+              selectedCategory === 'landmark') && (
+              <div className="flex gap-2 overflow-x-auto p-3">
+                {getStructuresByCategory(selectedCategory).map((st) => {
+                  const locked = st.unlockTier > cityTier;
+                  const reqText = locked
+                    ? getUnlockRequirementText(st.unlockTier)
+                    : '';
+                  const selected =
+                    !locked &&
+                    activeTool.kind === 'structure' &&
+                    activeTool.defId === st.id;
+                  const affordable = budget >= st.cost;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      aria-disabled={locked}
+                      title={
+                        locked
+                          ? `🔒 Mở khóa ở ${reqText}`
+                          : `${st.name} (${st.width}×${st.height}) — ${st.description}`
+                      }
+                      onClick={() => {
+                        if (locked) return;
+                        onSelectTool({ kind: 'structure', defId: st.id });
+                      }}
+                      className={`relative flex w-40 shrink-0 flex-col items-start rounded-xl border p-2 text-left transition ${
+                        locked
+                          ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
+                          : selected
+                            ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
+                            : 'cursor-pointer border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                      }`}
+                    >
+                      {locked && (
+                        <span
+                          className="absolute right-1.5 top-1.5 rounded-md bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                          title={`Mở khóa ở ${reqText}`}
+                        >
+                          🔒 C{st.unlockTier}
+                        </span>
+                      )}
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <StructureThumb defId={st.id} />
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                          {st.width}×{st.height}
+                        </span>
+                      </div>
+                      <span className="mt-1 w-full truncate text-xs font-bold text-white">
+                        {st.name}
+                      </span>
+                      {locked ? (
+                        <span className="w-full truncate text-[10px] font-semibold text-amber-200/90">
+                          {reqText}
+                        </span>
+                      ) : (
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            affordable ? 'text-amber-300' : 'text-red-400'
+                          }`}
+                        >
+                          {st.cost.toLocaleString('vi-VN')} VNĐ
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Active Tool Floating Hint Chip */}
+      {activeToolLabel && (
+        <div className="pointer-events-none fixed bottom-16 left-1/2 z-20 -translate-x-1/2">
+          <div className="rounded-full border border-white/25 bg-slate-900/85 px-4 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+            {activeToolLabel}
+            <span className="ml-2 text-white/45">· Esc để hủy</span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

@@ -4,10 +4,10 @@
 
 **Blocked by:** 01: Khởi tạo dự án & Isometric Engine 48×48 với 4 Biome Việt Nam
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Bộ sprite generator procedural vẽ sẵn và cache `OffscreenCanvas` cho toàn bộ công trình Việt Nam (mái ngói, ban công, cây xanh, bảng hiệu, bóng mềm), không có URL ảnh ngoài.
-- [ ] Auto-tiling bitmask hoạt động đúng cho **Road** (ngã ba, ngã tư, khúc cua, đầu cụt, cầu qua nước `Elevation = 0`) và **Embankment** dọc bờ nước (có unit test).
-- [ ] Nâng cấp **Drain** (`drainageLevel`) cài đặt được trực tiếp lên ô **Road** mà không chiếm ô đất riêng.
-- [ ] Đặt và xóa **Structure** nhiều ô (`2×2`, `3×3`) tuân thủ **Anchor Tile**, chặn va chạm/nước sai quy định và hoàn lại 50% chi phí (có unit test).
-- [ ] Thanh Menu Xây dựng Breadcrumb và công cụ **Bulldoze** (kéo xóa nhiều ô) hoạt động mượt mà với hiệu ứng preview xanh/đỏ trước khi đặt.
+- [x] Bộ sprite generator procedural vẽ sẵn và cache `OffscreenCanvas` cho toàn bộ công trình Việt Nam (mái ngói, ban công, cây xanh, bảng hiệu, bóng mềm), không có URL ảnh ngoài.
+- [x] Auto-tiling bitmask hoạt động đúng cho **Road** (ngã ba, ngã tư, khúc cua, đầu cụt, cầu qua nước `Elevation = 0`) và **Embankment** dọc bờ nước (có unit test).
+- [x] Nâng cấp **Drain** (`drainageLevel`) cài đặt được trực tiếp lên ô **Road** mà không chiếm ô đất riêng.
+- [x] Đặt và xóa **Structure** nhiều ô (`2×2`, `3×3`) tuân thủ **Anchor Tile**, chặn va chạm/nước sai quy định và hoàn lại 50% chi phí (có unit test).
+- [x] Thanh Menu Xây dựng Breadcrumb và công cụ **Bulldoze** (kéo xóa nhiều ô) hoạt động mượt mà với hiệu ứng preview xanh/đỏ trước khi đặt.

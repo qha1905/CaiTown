@@ -1,7 +1,36 @@
 import { GAME_CONFIG } from '../config/gameConfig';
+import { getRoadDefinition, getZoneDefinition } from '../data/catalog';
+import {
+  DIR_E,
+  DIR_N,
+  DIR_S,
+  DIR_W,
+  getAdjacentWaterBitmask,
+  getRoadBitmask,
+  isBridgeTile,
+} from '../engine/autoTiling';
 import { getBiomeDefinition } from '../engine/biomes';
+import { anchorKey, type PlacementPreview } from '../engine/cityActions';
+import type { LightingState } from '../engine/dayNight';
 import { getVisibleTileRange, gridToScreen } from '../engine/isoProjection';
-import type { BiomeDefinition, CameraState, RegionState, Tile } from '../types/city';
+import { getStructureSprite } from './spriteCache';
+import {
+  getDrainageRiskScore,
+  getStructureIssues,
+  getTileHappiness,
+} from '../engine/advisor';
+import { TRAFFIC_JAM_THRESHOLD } from '../engine/traffic';
+import { FLOOD_THRESHOLD, SEVERE_FLOOD_THRESHOLD } from '../engine/weather';
+import type {
+  BiomeDefinition,
+  CameraState,
+  HeatmapMode,
+  RegionState,
+  StructureData,
+  Tile,
+  Vehicle,
+  WeatherType,
+} from '../types/city';
 
 const HALF_W = GAME_CONFIG.tileWidth / 2;
 const HALF_H = GAME_CONFIG.tileHeight / 2;
@@ -11,6 +40,22 @@ const BASE_SKIRT_DEPTH = 14;
 export interface RenderOptions {
   timeSec: number;
   hoveredTile: { x: number; y: number } | null;
+  heatmapMode?: HeatmapMode;
+  vehicles?: Vehicle[];
+  preview?: PlacementPreview | null;
+  isBulldozePreview?: boolean;
+  liftedStructureAnchor?: { x: number; y: number } | null;
+  ghostStructure?: {
+    defId: string;
+    originX: number;
+    originY: number;
+    width: number;
+    height: number;
+    valid: boolean;
+  } | null;
+  selectedHighlight?: { x: number; y: number; width: number; height: number } | null;
+  longPressIndicator?: { x: number; y: number; progress: number; canMove: boolean } | null;
+  lighting?: LightingState | null;
 }
 
 function getTileTopColor(tile: Tile, biome: BiomeDefinition): string {
@@ -52,43 +97,670 @@ function drawTreeAccent(
   zoom: number,
   variant: number,
   biome: BiomeDefinition,
+  timeSec: number,
+  windIntensity: number,
 ): void {
   const scale = zoom * (0.78 + (variant % 0.35));
   const trunkH = 5.5 * scale;
   const canopyR = 5.2 * scale;
+  const swayAmp = (0.4 + windIntensity * 3.4) * scale;
+  const swaySpeed = 1.6 + windIntensity * 3.8;
+  const swayX = Math.sin(timeSec * swaySpeed + variant * 18.7) * swayAmp;
 
   // Soft ground shadow
   ctx.fillStyle = 'rgba(15, 30, 18, 0.22)';
   ctx.beginPath();
-  ctx.ellipse(cx + 2 * scale, cy + 1 * scale, canopyR * 0.95, canopyR * 0.45, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx + 2 * scale + swayX * 0.25,
+    cy + 1 * scale,
+    canopyR * 0.95,
+    canopyR * 0.45,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
 
   // Trunk
   ctx.fillStyle = '#6b4c32';
-  ctx.fillRect(cx - 1.2 * scale, cy - trunkH, 2.4 * scale, trunkH);
+  ctx.beginPath();
+  ctx.moveTo(cx - 1.2 * scale, cy);
+  ctx.lineTo(cx + 1.2 * scale, cy);
+  ctx.lineTo(cx + 1.0 * scale + swayX * 0.45, cy - trunkH);
+  ctx.lineTo(cx - 1.0 * scale + swayX * 0.45, cy - trunkH);
+  ctx.closePath();
+  ctx.fill();
 
   // Canopy base
   ctx.fillStyle = biome.palette.treeColor;
   ctx.beginPath();
-  ctx.arc(cx, cy - trunkH - canopyR * 0.5, canopyR, 0, Math.PI * 2);
+  ctx.arc(cx + swayX, cy - trunkH - canopyR * 0.5, canopyR, 0, Math.PI * 2);
   ctx.fill();
 
   // Sunlit crown highlight
   ctx.fillStyle = biome.palette.treeHighlight;
   ctx.beginPath();
-  ctx.arc(cx - canopyR * 0.25, cy - trunkH - canopyR * 0.72, canopyR * 0.58, 0, Math.PI * 2);
+  ctx.arc(
+    cx + swayX - canopyR * 0.25,
+    cy - trunkH - canopyR * 0.72,
+    canopyR * 0.58,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
+}
+
+function drawZoneOverlay(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  tile: Tile,
+): void {
+  if (!tile.zone) return;
+  const def = getZoneDefinition(tile.zone);
+  drawDiamondPath(ctx, cx, cy, hw * 0.92, hh * 0.92);
+  ctx.fillStyle = def.fillColor;
+  ctx.fill();
+  ctx.strokeStyle = def.borderColor;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+}
+
+function drawRoadTile(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  zoom: number,
+  tile: Tile,
+  tiles: Tile[][],
+  wetLevel: number,
+): void {
+  if (!tile.road) return;
+  const def = getRoadDefinition(tile.road.type);
+  const mask = getRoadBitmask(tiles, tile.x, tile.y);
+  const bridge = isBridgeTile(tile);
+
+  // Elevate bridge deck cleanly above the water surface.
+  const deckCy = bridge ? cy - ELEV_STEP * zoom * 0.85 : cy;
+
+  if (bridge) {
+    // Support piers going down into the river/sea
+    ctx.fillStyle = '#64748b';
+    const pierW = Math.max(2, 5 * zoom);
+    const pierH = ELEV_STEP * zoom * 0.95;
+    ctx.fillRect(cx - hw * 0.42 - pierW / 2, deckCy + hh * 0.1, pierW, pierH);
+    ctx.fillRect(cx + hw * 0.42 - pierW / 2, deckCy + hh * 0.1, pierW, pierH);
+  }
+
+  // Orthogonal isometric edge midpoints:
+  // N (y-1) = top-right edge, E (x+1) = bottom-right edge, S (y+1) = bottom-left edge, W (x-1) = top-left edge.
+  const midN = { x: cx + hw * 0.5, y: deckCy - hh * 0.5 };
+  const midE = { x: cx + hw * 0.5, y: deckCy + hh * 0.5 };
+  const midS = { x: cx - hw * 0.5, y: deckCy + hh * 0.5 };
+  const midW = { x: cx - hw * 0.5, y: deckCy - hh * 0.5 };
+
+  const connections: Array<{ x: number; y: number }> = [];
+  if (mask & DIR_N) connections.push(midN);
+  if (mask & DIR_E) connections.push(midE);
+  if (mask & DIR_S) connections.push(midS);
+  if (mask & DIR_W) connections.push(midW);
+
+  const laneScale =
+    def.lanes >= 6 ? 1.0 : def.lanes >= 4 ? 0.88 : def.lanes >= 2 ? 0.72 : 0.56;
+  const shoulderW = Math.max(3, 18 * laneScale * zoom);
+  const asphaltW = Math.max(2, 13 * laneScale * zoom);
+  const center = { x: cx, y: deckCy };
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Draw sidewalk / shoulder / bridge deck base
+  ctx.strokeStyle = bridge ? '#cbd5e1' : def.shoulderColor;
+  ctx.lineWidth = shoulderW;
+  ctx.beginPath();
+  if (connections.length === 0) {
+    ctx.moveTo(cx - 0.5, deckCy);
+    ctx.lineTo(cx + 0.5, deckCy);
+  } else {
+    for (const pt of connections) {
+      ctx.moveTo(center.x, center.y);
+      ctx.lineTo(pt.x, pt.y);
+    }
+  }
+  ctx.stroke();
+
+  // Draw asphalt road surface
+  ctx.strokeStyle = def.asphaltColor;
+  ctx.lineWidth = asphaltW;
+  ctx.beginPath();
+  if (connections.length === 0) {
+    ctx.moveTo(cx - 0.5, deckCy);
+    ctx.lineTo(cx + 0.5, deckCy);
+  } else {
+    for (const pt of connections) {
+      ctx.moveTo(center.x, center.y);
+      ctx.lineTo(pt.x, pt.y);
+    }
+  }
+  ctx.stroke();
+
+  // Wet road darkening during rain/storm or local water accumulation
+  if (wetLevel > 0.08) {
+    ctx.strokeStyle = `rgba(10, 22, 38, ${Math.min(0.45, wetLevel * 0.42)})`;
+    ctx.lineWidth = asphaltW;
+    ctx.beginPath();
+    if (connections.length === 0) {
+      ctx.moveTo(cx - 0.5, deckCy);
+      ctx.lineTo(cx + 0.5, deckCy);
+    } else {
+      for (const pt of connections) {
+        ctx.moveTo(center.x, center.y);
+        ctx.lineTo(pt.x, pt.y);
+      }
+    }
+    ctx.stroke();
+  }
+
+  // Center lane markings / median
+  if (connections.length > 0 && zoom >= 0.45) {
+    ctx.strokeStyle = def.markingColor;
+    ctx.lineWidth = Math.max(0.8, (def.hasMedian ? 1.8 : 1.1) * zoom);
+    ctx.setLineDash(def.hasMedian ? [] : [3 * zoom, 3 * zoom]);
+    ctx.beginPath();
+    for (const pt of connections) {
+      ctx.moveTo(center.x, center.y);
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Bridge side railings
+  if (bridge && zoom >= 0.5) {
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = Math.max(1, 1.5 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(cx - hw * 0.65, deckCy + 2 * zoom);
+    ctx.lineTo(cx + hw * 0.65, deckCy + 2 * zoom);
+    ctx.stroke();
+  }
+
+  // Boulevard street trees
+  if (def.hasTrees && !bridge && zoom >= 0.58) {
+    ctx.fillStyle = '#15803d';
+    const r = Math.max(1.8, 3.0 * zoom);
+    ctx.beginPath();
+    ctx.arc(cx, deckCy - hh * 0.62, r, 0, Math.PI * 2);
+    ctx.arc(cx, deckCy + hh * 0.62, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Inline Drain upgrade grate & badge
+  if (tile.road.drainageLevel > 0) {
+    const level = tile.road.drainageLevel;
+    const drainColor = level === 3 ? '#38bdf8' : level === 2 ? '#0ea5e9' : '#0284c7';
+    ctx.fillStyle = drainColor;
+    const dw = Math.max(3, 6 * zoom);
+    const dh = Math.max(2, 3.5 * zoom);
+    ctx.fillRect(cx + hw * 0.2 - dw / 2, deckCy + hh * 0.22 - dh / 2, dw, dh);
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(cx + hw * 0.2 - dw / 2, deckCy + hh * 0.22 - dh / 2, dw, dh);
+
+    if (zoom >= 0.72) {
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = `bold ${Math.max(8, Math.round(9 * zoom))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`C${level}`, cx + hw * 0.2, deckCy + hh * 0.22 - 7 * zoom);
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawEmbankmentTile(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  zoom: number,
+  tile: Tile,
+  tiles: Tile[][],
+): void {
+  if (!tile.embankment) return;
+  const waterMask = getAdjacentWaterBitmask(tiles, tile.x, tile.y);
+  const wallH = Math.max(3, 6 * zoom);
+
+  const nPt = { x: cx, y: cy - hh };
+  const ePt = { x: cx + hw, y: cy };
+  const sPt = { x: cx, y: cy + hh };
+  const wPt = { x: cx - hw, y: cy };
+
+  const drawWallEdge = (
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+    faceColor: string,
+  ) => {
+    // Wall front face
+    ctx.fillStyle = faceColor;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - wallH);
+    ctx.lineTo(b.x, b.y - wallH);
+    ctx.lineTo(b.x, b.y + 1.5 * zoom);
+    ctx.lineTo(a.x, a.y + 1.5 * zoom);
+    ctx.closePath();
+    ctx.fill();
+    // Top coping stone
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = Math.max(1.8, 3.2 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - wallH);
+    ctx.lineTo(b.x, b.y - wallH);
+    ctx.stroke();
+  };
+
+  if (waterMask & DIR_N) drawWallEdge(nPt, ePt, '#64748b');
+  if (waterMask & DIR_W) drawWallEdge(wPt, nPt, '#64748b');
+  if (waterMask & DIR_E) drawWallEdge(ePt, sPt, '#475569');
+  if (waterMask & DIR_S) drawWallEdge(wPt, sPt, '#94a3b8');
+
+  if (waterMask === 0) {
+    // Fallback ring if water layout ever changes
+    drawDiamondPath(ctx, cx, cy, hw * 0.86, hh * 0.86);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = Math.max(1.5, 2.5 * zoom);
+    ctx.stroke();
+  }
+}
+
+function drawStructureSprite(
+  ctx: CanvasRenderingContext2D,
+  structure: Pick<StructureData, 'defId' | 'originX' | 'originY' | 'width' | 'height' | 'damaged'>,
+  tiles: Tile[][],
+  camera: CameraState,
+  opts?: { lifted?: boolean; alpha?: number },
+): void {
+  const sprite = getStructureSprite(structure.defId);
+  const anchorTile = tiles[structure.originY]?.[structure.originX];
+  if (!anchorTile) return;
+
+  const zoom = camera.zoom;
+  const drawElev = anchorTile.elevation === 0 ? -0.18 : anchorTile.elevation;
+  // Project the center of the footprint onto screen space.
+  const centerGridX = structure.originX + (structure.width - 1) / 2;
+  const centerGridY = structure.originY + (structure.height - 1) / 2;
+  const footprintCenter = gridToScreen(centerGridX, centerGridY, drawElev, camera);
+  const bottomVertexY =
+    footprintCenter.y + ((structure.width + structure.height) / 2) * HALF_H * zoom;
+
+  const lifted = Boolean(opts?.lifted);
+  const scale = lifted ? 1.04 : 1;
+  const liftOffsetY = lifted ? 14 * zoom : 0;
+
+  if (lifted) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(
+      footprintCenter.x,
+      footprintCenter.y + 4 * zoom,
+      ((structure.width + structure.height) / 2) * HALF_W * zoom * 0.72,
+      ((structure.width + structure.height) / 2) * HALF_H * zoom * 0.56,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const drawW = sprite.logicalWidth * zoom * scale;
+  const drawH = sprite.logicalHeight * zoom * scale;
+  const drawX = footprintCenter.x - sprite.anchorX * zoom * scale;
+  const drawY = bottomVertexY - sprite.anchorY * zoom * scale - liftOffsetY;
+
+  ctx.save();
+  if (opts?.alpha !== undefined) {
+    ctx.globalAlpha = opts.alpha;
+  } else if (lifted) {
+    ctx.globalAlpha = 0.92;
+  }
+  ctx.drawImage(sprite.canvas as CanvasImageSource, drawX, drawY, drawW, drawH);
+
+  // Light storm-damage indicator badge (wrench) without obscuring the building
+  if (structure.damaged && !opts?.alpha && zoom >= 0.45) {
+    const badgeX = footprintCenter.x;
+    const badgeY = drawY + 4 * zoom;
+    const r = Math.max(8, 11 * Math.min(1.2, zoom));
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.94)';
+    ctx.beginPath();
+    ctx.arc(badgeX, badgeY, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = Math.max(1.2, 1.8 * Math.min(1.2, zoom));
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `bold ${Math.round(r * 1.15)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🔧', badgeX, badgeY + 0.5);
+  }
+  ctx.restore();
+}
+
+function drawFloodOverlay(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  zoom: number,
+  tile: Tile,
+  timeSec: number,
+): void {
+  if (tile.elevation === 0 || tile.waterAccumulation < FLOOD_THRESHOLD) return;
+  const severe = tile.waterAccumulation >= SEVERE_FLOOD_THRESHOLD;
+  const depthRatio = Math.min(
+    1,
+    (tile.waterAccumulation - FLOOD_THRESHOLD) / (1 - FLOOD_THRESHOLD),
+  );
+  const rise = (1.5 + depthRatio * 4) * zoom;
+
+  ctx.save();
+  // Translucent rising floodwater surface
+  drawDiamondPath(ctx, cx, cy - rise * 0.4, hw * 0.96, hh * 0.96);
+  ctx.fillStyle = severe
+    ? `rgba(14, 116, 144, ${0.46 + depthRatio * 0.22})`
+    : `rgba(56, 189, 248, ${0.28 + depthRatio * 0.18})`;
+  ctx.fill();
+
+  // Animated water ripple arcs
+  const ripple = Math.sin(timeSec * 3.1 + tile.x * 0.8 + tile.y * 0.65);
+  const waveY = cy - rise * 0.4 + ripple * hh * 0.14;
+  ctx.strokeStyle = severe ? 'rgba(224, 242, 254, 0.72)' : 'rgba(240, 249, 255, 0.62)';
+  ctx.lineWidth = Math.max(1, 1.3 * zoom);
+  ctx.beginPath();
+  ctx.moveTo(cx - hw * 0.45, waveY);
+  ctx.quadraticCurveTo(cx - hw * 0.12, waveY - 2.2 * zoom, cx + hw * 0.12, waveY);
+  ctx.quadraticCurveTo(cx + hw * 0.3, waveY + 2 * zoom, cx + hw * 0.48, waveY);
+  ctx.stroke();
+
+  if (severe) {
+    // Secondary ripple for deeper flooding
+    const ripple2 = Math.sin(timeSec * 2.5 + tile.x * 1.1 - tile.y * 0.9);
+    const waveY2 = cy + hh * 0.22 - rise * 0.3 + ripple2 * hh * 0.1;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw * 0.3, waveY2);
+    ctx.lineTo(cx + hw * 0.28, waveY2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function getHeatmapColor(
+  region: RegionState,
+  tile: Tile,
+  mode: HeatmapMode,
+): string | null {
+  if (mode === 'none') return null;
+
+  switch (mode) {
+    case 'power': {
+      if (tile.elevation === 0 && !tile.road) return null;
+      if (tile.hasPower) return 'rgba(250, 204, 21, 0.52)';
+      if (tile.zone || tile.structureAnchor) return 'rgba(239, 68, 68, 0.55)';
+      return 'rgba(15, 23, 42, 0.22)';
+    }
+    case 'water': {
+      if (tile.elevation === 0 && !tile.road) return null;
+      if (tile.hasWater) return 'rgba(56, 189, 248, 0.54)';
+      if (tile.zone || tile.structureAnchor) return 'rgba(239, 68, 68, 0.55)';
+      return 'rgba(15, 23, 42, 0.22)';
+    }
+    case 'drainage': {
+      if (tile.elevation === 0) return null;
+      const risk = getDrainageRiskScore(tile);
+      if (risk >= 65) return 'rgba(220, 38, 38, 0.58)';
+      if (risk >= 40) return 'rgba(249, 115, 22, 0.5)';
+      if (risk >= 20) return 'rgba(250, 204, 21, 0.42)';
+      return 'rgba(34, 197, 94, 0.36)';
+    }
+    case 'traffic': {
+      if (!tile.road) return tile.elevation === 0 ? null : 'rgba(15, 23, 42, 0.14)';
+      const load = tile.trafficLoad ?? 0;
+      if (load >= TRAFFIC_JAM_THRESHOLD) return 'rgba(239, 68, 68, 0.72)';
+      if (load >= 32) return 'rgba(250, 204, 21, 0.62)';
+      return 'rgba(34, 197, 94, 0.5)';
+    }
+    case 'pollution': {
+      if (tile.elevation === 0) return null;
+      const pol = tile.pollution ?? 0;
+      if (pol <= 0) return 'rgba(34, 197, 94, 0.18)';
+      if (pol >= 50) return 'rgba(168, 85, 247, 0.62)';
+      if (pol >= 25) return 'rgba(249, 115, 22, 0.52)';
+      return 'rgba(250, 204, 21, 0.4)';
+    }
+    case 'happiness': {
+      if (tile.elevation === 0) return null;
+      const happy = getTileHappiness(region, tile);
+      if (happy >= 70) return 'rgba(16, 185, 129, 0.5)';
+      if (happy >= 45) return 'rgba(250, 204, 21, 0.44)';
+      return 'rgba(239, 68, 68, 0.55)';
+    }
+  }
+}
+
+function drawHeatmapOverlay(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  region: RegionState,
+  tile: Tile,
+  mode: HeatmapMode,
+): void {
+  const color = getHeatmapColor(region, tile, mode);
+  if (!color) return;
+  drawDiamondPath(ctx, cx, cy, hw * 0.96, hh * 0.96);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawVehicle(
+  ctx: CanvasRenderingContext2D,
+  v: Vehicle,
+  tiles: Tile[][],
+  camera: CameraState,
+  timeSec: number,
+): void {
+  const curTile = tiles[v.tileY]?.[v.tileX];
+  const nextTile = tiles[v.nextY]?.[v.nextX];
+  if (!curTile?.road || !nextTile?.road) return;
+
+  const zoom = camera.zoom;
+  if (zoom < 0.38) return;
+
+  const curElev = curTile.elevation === 0 ? -0.18 : curTile.elevation;
+  const nextElev = nextTile.elevation === 0 ? -0.18 : nextTile.elevation;
+  const curBridge = isBridgeTile(curTile);
+  const nextBridge = isBridgeTile(nextTile);
+
+  const p0 = gridToScreen(v.tileX, v.tileY, curElev, camera);
+  const p1 = gridToScreen(v.nextX, v.nextY, nextElev, camera);
+  if (curBridge) p0.y -= ELEV_STEP * zoom * 0.85;
+  if (nextBridge) p1.y -= ELEV_STEP * zoom * 0.85;
+
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const len = Math.hypot(dx, dy) || 1;
+  // Right-hand lane perpendicular normal in screen space (Vietnam right-hand traffic)
+  const nx = -dy / len;
+  const ny = dx / len;
+  const lanePx = v.laneOffset * 16 * zoom;
+
+  const x = p0.x + dx * v.progress + nx * lanePx;
+  const y = p0.y + dy * v.progress + ny * lanePx;
+  const angle = Math.atan2(dy, dx);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Subtle shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  const s = Math.max(0.65, zoom);
+
+  switch (v.type) {
+    case 'motorbike': {
+      ctx.fillRect(-2.6 * s, -1.2 * s + 1 * s, 5.2 * s, 2.4 * s);
+      // Bike body
+      ctx.fillStyle = v.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 2.8 * s, 1.15 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Rider helmet dot (classic Vietnamese motorbike silhouette)
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-0.2 * s, -0.5 * s, 1.1 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'car': {
+      ctx.fillRect(-4.6 * s, -2.1 * s + 1.2 * s, 9.2 * s, 4.2 * s);
+      ctx.fillStyle = v.color;
+      ctx.fillRect(-4.5 * s, -2.2 * s, 9 * s, 4.4 * s);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-1.5 * s, -1.7 * s, 3.6 * s, 3.4 * s);
+      break;
+    }
+    case 'bus': {
+      ctx.fillRect(-7.2 * s, -2.6 * s + 1.4 * s, 14.4 * s, 5.2 * s);
+      ctx.fillStyle = v.color;
+      ctx.fillRect(-7 * s, -2.6 * s, 14 * s, 5.2 * s);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(-5.2 * s, -2.0 * s, 10.6 * s, 1.4 * s);
+      ctx.fillRect(-5.2 * s, 0.6 * s, 10.6 * s, 1.4 * s);
+      break;
+    }
+    case 'truck': {
+      ctx.fillRect(-6.4 * s, -2.5 * s + 1.4 * s, 12.8 * s, 5.0 * s);
+      // Cargo box
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-6.2 * s, -2.5 * s, 8.6 * s, 5.0 * s);
+      // Cab
+      ctx.fillStyle = v.color;
+      ctx.fillRect(2.4 * s, -2.3 * s, 3.8 * s, 4.6 * s);
+      break;
+    }
+    case 'fire_truck': {
+      ctx.fillRect(-6.4 * s, -2.5 * s + 1.4 * s, 12.8 * s, 5.0 * s);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-6.2 * s, -2.5 * s, 12.4 * s, 5.0 * s);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-4.5 * s, -1.4 * s, 6.5 * s, 2.8 * s);
+      // Flashing siren light
+      const flash = Math.floor(timeSec * 6) % 2 === 0;
+      ctx.fillStyle = flash ? '#38bdf8' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(3.5 * s, 0, 1.4 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'ambulance': {
+      ctx.fillRect(-5.8 * s, -2.3 * s + 1.3 * s, 11.6 * s, 4.6 * s);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-5.6 * s, -2.3 * s, 11.2 * s, 4.6 * s);
+      // Red cross stripe
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-3.2 * s, -0.7 * s, 4.4 * s, 1.4 * s);
+      ctx.fillRect(-1.7 * s, -2.0 * s, 1.4 * s, 4.0 * s);
+      const flash = Math.floor(timeSec * 6) % 2 === 0;
+      ctx.fillStyle = flash ? '#ef4444' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(3.2 * s, 0, 1.3 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawWarningBadge(
+  ctx: CanvasRenderingContext2D,
+  structure: StructureData,
+  region: RegionState,
+  camera: CameraState,
+  timeSec: number,
+  spriteLogicalHeight: number,
+  spriteAnchorY: number,
+): void {
+  const issues = getStructureIssues(region, structure);
+  if (issues.length === 0) return;
+
+  const zoom = camera.zoom;
+  if (zoom < 0.42) return;
+
+  const anchorTile = region.tiles[structure.originY]?.[structure.originX];
+  if (!anchorTile) return;
+
+  const drawElev = anchorTile.elevation === 0 ? -0.18 : anchorTile.elevation;
+  const centerGridX = structure.originX + (structure.width - 1) / 2;
+  const centerGridY = structure.originY + (structure.height - 1) / 2;
+  const footprintCenter = gridToScreen(centerGridX, centerGridY, drawElev, camera);
+  const bottomVertexY =
+    footprintCenter.y + ((structure.width + structure.height) / 2) * HALF_H * zoom;
+  const topY = bottomVertexY - spriteAnchorY * zoom + (spriteLogicalHeight * 0.04) * zoom;
+
+  const bob = Math.sin(timeSec * 4.5 + structure.originX * 1.1 + structure.originY * 0.7) * 2.5 * Math.min(1.1, zoom);
+  const badgeX = footprintCenter.x;
+  const badgeY = topY - 8 * zoom + bob;
+  const r = Math.max(7.5, 10 * Math.min(1.15, zoom));
+
+  const isCritical =
+    issues.includes('storm_damage') ||
+    issues.includes('severe_flood') ||
+    issues.includes('no_power') ||
+    issues.includes('no_water');
+
+  ctx.save();
+  ctx.fillStyle = isCritical ? 'rgba(220, 38, 38, 0.94)' : 'rgba(245, 158, 11, 0.94)';
+  ctx.beginPath();
+  ctx.arc(badgeX, badgeY, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fefce8';
+  ctx.lineWidth = Math.max(1.2, 1.8 * Math.min(1.15, zoom));
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `900 ${Math.round(r * 1.25)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('!', badgeX, badgeY + 0.5);
+  ctx.restore();
 }
 
 function drawTile(
   ctx: CanvasRenderingContext2D,
   tile: Tile,
   tiles: Tile[][],
+  region: RegionState,
   size: number,
   camera: CameraState,
   biome: BiomeDefinition,
   timeSec: number,
   isHovered: boolean,
+  weatherIntensity: number,
+  heatmapMode: HeatmapMode,
 ): void {
   const zoom = camera.zoom;
   const hw = HALF_W * zoom;
@@ -188,19 +860,48 @@ function drawTile(
       ctx.lineTo(cx, cy - hh * 0.85);
       ctx.stroke();
     }
+  }
 
-    // Deterministic decorative trees (not on sand, sparse on plains, denser on hills).
+  // Zone overlay on empty designated land
+  if (tile.zone && !tile.structureAnchor && !tile.road) {
+    drawZoneOverlay(ctx, cx, cy, hw, hh, tile);
+  }
+
+  // Auto-tiled road / bridge / inline drain
+  if (tile.road) {
+    const wetLevel = Math.max(weatherIntensity, tile.waterAccumulation);
+    drawRoadTile(ctx, cx, cy, hw, hh, zoom, tile, tiles, wetLevel);
+  }
+
+  // Rising floodwater overlay & ripples on flooded land tiles
+  if (tile.elevation > 0 && tile.waterAccumulation >= FLOOD_THRESHOLD) {
+    drawFloodOverlay(ctx, cx, cy, hw, hh, zoom, tile, timeSec);
+  }
+
+  // Auto-tiled waterfront embankment
+  if (tile.embankment) {
+    drawEmbankmentTile(ctx, cx, cy, hw, hh, zoom, tile, tiles);
+  }
+
+  // Deterministic decorative trees only on empty undeveloped land
+  const isOccupied = Boolean(tile.road || tile.zone || tile.structureAnchor || tile.embankment);
+  if (tile.elevation > 0 && !isOccupied) {
     const isTree =
       tile.surface !== 'sand' &&
       zoom >= 0.48 &&
       ((tile.elevation === 3 && tile.variant > 0.58) ||
         (tile.elevation === 2 && tile.variant > 0.9));
     if (isTree) {
-      drawTreeAccent(ctx, cx, cy, zoom, tile.variant, biome);
+      drawTreeAccent(ctx, cx, cy, zoom, tile.variant, biome, timeSec, weatherIntensity);
     }
   }
 
-  // Hover highlight diamond
+  // 6-layer data heatmap overlay
+  if (heatmapMode !== 'none') {
+    drawHeatmapOverlay(ctx, cx, cy, hw, hh, region, tile, heatmapMode);
+  }
+
+  // Hover highlight diamond (when no build/bulldoze preview is active)
   if (isHovered) {
     drawDiamondPath(ctx, cx, cy, hw - 0.5, hh - 0.5);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
@@ -211,10 +912,225 @@ function drawTile(
   }
 }
 
+function drawWeatherAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  weatherType: WeatherType,
+  intensity: number,
+  timeSec: number,
+): void {
+  if (weatherType === 'sunny' || intensity <= 0.01) return;
+
+  ctx.save();
+  // Atmospheric tropical overcast tint
+  ctx.fillStyle =
+    weatherType === 'storm'
+      ? `rgba(12, 24, 42, ${0.28 * intensity})`
+      : `rgba(15, 34, 54, ${0.15 * intensity})`;
+  ctx.fillRect(0, 0, width, height);
+
+  // Slanted rain streaks
+  const dropCount = weatherType === 'storm' ? 140 : 75;
+  const speed = weatherType === 'storm' ? 880 : 620;
+  const slantX = weatherType === 'storm' ? -22 : -11;
+  const lenY = weatherType === 'storm' ? 28 : 18;
+
+  ctx.strokeStyle =
+    weatherType === 'storm'
+      ? 'rgba(224, 242, 254, 0.42)'
+      : 'rgba(186, 230, 253, 0.34)';
+  ctx.lineWidth = weatherType === 'storm' ? 1.5 : 1.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+
+  const spanW = width + 240;
+  const spanH = height + 120;
+  for (let i = 0; i < dropCount; i++) {
+    const seedX = (i * 197.3) % spanW;
+    const seedY = (i * 89.7) % spanH;
+    const px = ((seedX - timeSec * (weatherType === 'storm' ? 260 : 110)) % spanW + spanW) % spanW - 120;
+    const py = ((seedY + timeSec * speed) % spanH) - 60;
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + slantX, py + lenY);
+  }
+  ctx.stroke();
+
+  // Short tropical lightning flash & jagged bolt during storm
+  if (weatherType === 'storm') {
+    const cycle = timeSec % 6.8;
+    if (cycle < 0.16) {
+      const flashAlpha = (1 - cycle / 0.16) * 0.32;
+      ctx.fillStyle = `rgba(241, 245, 249, ${flashAlpha})`;
+      ctx.fillRect(0, 0, width, height);
+
+      if (cycle < 0.1) {
+        const boltX = width * (0.2 + ((Math.floor(timeSec / 6.8) * 37) % 60) / 100);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.95, flashAlpha * 3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(boltX, 0);
+        ctx.lineTo(boltX - 18, height * 0.12);
+        ctx.lineTo(boltX + 12, height * 0.21);
+        ctx.lineTo(boltX - 24, height * 0.36);
+        ctx.stroke();
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 /**
- * Renders the full visible 48x48 isometric terrain using depth sorting (x + y ascending)
- * and viewport culling for smooth 60 FPS performance.
+ * Renders the full visible 48x48 isometric terrain, auto-tiled roads/bridges/embankments,
+ * zones, and cached HD structure sprites using depth sorting (x + y ascending).
  */
+function drawDayNightLightingAndLights(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  region: RegionState,
+  camera: CameraState,
+  range: { minX: number; maxX: number; minY: number; maxY: number },
+  lighting: LightingState,
+  timeSec: number,
+): void {
+  const { overlayR, overlayG, overlayB, overlayAlpha, nightFactor } = lighting;
+
+  // Ambient dawn/dusk/night color wash across the terrain and buildings
+  if (overlayAlpha > 0.005) {
+    ctx.save();
+    ctx.fillStyle = `rgba(${overlayR}, ${overlayG}, ${overlayB}, ${overlayAlpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  // Emissive warm streetlights & glowing building windows when evening/night settles
+  if (nightFactor <= 0.12) return;
+
+  const tiles = region.tiles;
+  const zoom = camera.zoom;
+  const glowIntensity = Math.min(1, (nightFactor - 0.12) / 0.88);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Streetlights along visible road tiles
+  for (let y = range.minY; y <= range.maxY; y++) {
+    const row = tiles[y];
+    if (!row) continue;
+    for (let x = range.minX; x <= range.maxX; x++) {
+      const tile = row[x];
+      if (!tile?.road) continue;
+      // Place warm streetlamps with pleasing spacing (every tile on bridges/boulevards, sparser on dirt)
+      const isBridge = tile.elevation === 0;
+      const isMajor =
+        tile.road.type === 'boulevard' ||
+        tile.road.type === 'highway' ||
+        tile.road.type === 'expressway';
+      if (!isBridge && !isMajor && (x + y) % 2 !== 0) continue;
+
+      const drawElev = isBridge ? -0.18 : tile.elevation;
+      const deckOffset = isBridge ? ELEV_STEP * zoom * 0.85 : 0;
+      const p = gridToScreen(x, y, drawElev, camera);
+      const lampX = p.x + ((x % 2 === 0 ? -1 : 1) * HALF_W * 0.28 * zoom);
+      const lampY = p.y - deckOffset - 4 * zoom;
+      const radius = Math.max(8, (isMajor ? 22 : isBridge ? 20 : 16) * zoom);
+
+      const grad = ctx.createRadialGradient(lampX, lampY, 0.5, lampX, lampY, radius);
+      const alpha = (isMajor ? 0.34 : 0.26) * glowIntensity;
+      grad.addColorStop(0, `rgba(255, 240, 178, ${(alpha * 1.45).toFixed(3)})`);
+      grad.addColorStop(0.35, `rgba(251, 191, 36, ${alpha.toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(lampX, lampY, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny crisp warm lamp bulb
+      ctx.fillStyle = `rgba(255, 250, 210, ${(0.85 * glowIntensity).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(lampX, lampY, Math.max(1.1, 1.8 * zoom), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Illuminated windows on visible structures
+  for (const structure of Object.values(region.structures ?? {})) {
+    const inView =
+      structure.originX + structure.width - 1 >= range.minX &&
+      structure.originX <= range.maxX &&
+      structure.originY + structure.height - 1 >= range.minY &&
+      structure.originY <= range.maxY;
+    if (!inView) continue;
+
+    const anchorTile = tiles[structure.originY]?.[structure.originX];
+    if (!anchorTile) continue;
+
+    const sprite = getStructureSprite(structure.defId);
+    const drawElev = anchorTile.elevation === 0 ? -0.18 : anchorTile.elevation;
+    const centerGridX = structure.originX + (structure.width - 1) / 2;
+    const centerGridY = structure.originY + (structure.height - 1) / 2;
+    const center = gridToScreen(centerGridX, centerGridY, drawElev, camera);
+    const bottomVertexY =
+      center.y + ((structure.width + structure.height) / 2) * HALF_H * zoom;
+    const drawH = sprite.logicalHeight * zoom;
+    const topY = bottomVertexY - sprite.anchorY * zoom;
+
+    const flicker = structure.damaged
+      ? 0.35 + 0.35 * Math.max(0, Math.sin(timeSec * 14 + structure.originX * 3.1))
+      : 1;
+
+    // Soft ambient warm aura around the building facade
+    const auraR = Math.max(14, ((structure.width + structure.height) * 14 + 8) * zoom);
+    const auraY = topY + drawH * 0.56;
+    const auraGrad = ctx.createRadialGradient(center.x, auraY, 1, center.x, auraY, auraR);
+    auraGrad.addColorStop(
+      0,
+      `rgba(255, 214, 120, ${(0.22 * glowIntensity * flicker).toFixed(3)})`,
+    );
+    auraGrad.addColorStop(1, 'rgba(255, 196, 84, 0)');
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(center.x, auraY, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Deterministic glowing window dots on left & right facades
+    const rows = Math.min(4, Math.max(1, Math.round(drawH / (18 * Math.max(0.45, zoom)))));
+    const cols = Math.min(3, Math.max(1, structure.width));
+    const winW = Math.max(1.6, 3.2 * zoom);
+    const winH = Math.max(1.4, 2.6 * zoom);
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const hash = Math.abs(
+          Math.sin(
+            structure.originX * 12.9898 +
+              structure.originY * 78.233 +
+              r * 45.164 +
+              c * 93.7,
+          ),
+        );
+        if (hash < 0.25) continue;
+
+        const yFrac = 0.44 + (r / Math.max(1, rows)) * 0.34;
+        const wy = topY + drawH * yFrac;
+        const spread = (c + 0.5 - cols / 2) * (9 * zoom);
+        const sideOffset = (6 + structure.width * 3.5) * zoom;
+
+        ctx.fillStyle = `rgba(255, 244, 184, ${(0.82 * glowIntensity * flicker).toFixed(3)})`;
+        // Left facade window
+        ctx.fillRect(center.x - sideOffset + spread * 0.65 - winW / 2, wy - winH / 2, winW, winH);
+        // Right facade window
+        ctx.fillRect(center.x + sideOffset + spread * 0.65 - winW / 2, wy - winH / 2 + 1.2 * zoom, winW, winH);
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 export function renderTerrain(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -226,18 +1142,50 @@ export function renderTerrain(
   const biome = getBiomeDefinition(region.biome);
   const tiles = region.tiles;
   const size = tiles.length;
+  const weatherType: WeatherType = region.weather?.current ?? 'sunny';
+  const weatherIntensity = region.weather?.intensity ?? 0;
+  const lighting = options.lighting ?? null;
 
-  // Pleasant tropical sky/ocean backdrop gradient
+  // Dynamic tropical sky/ocean backdrop gradient synced to Day/Night cycle
   const bg = ctx.createLinearGradient(0, 0, 0, height);
-  bg.addColorStop(0, '#0f3c5c');
-  bg.addColorStop(0.5, '#155075');
-  bg.addColorStop(1, '#0c3048');
+  bg.addColorStop(0, lighting ? lighting.skyTop : '#0f3c5c');
+  bg.addColorStop(0.5, lighting ? lighting.skyMid : '#155075');
+  bg.addColorStop(1, lighting ? lighting.skyBottom : '#0c3048');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
   const range = getVisibleTileRange(size, camera, width, height, 3);
   const minDepth = range.minX + range.minY;
   const maxDepth = range.maxX + range.maxY;
+
+  // Index structures by their front-most footprint depth for accurate isometric sorting.
+  const structuresByDepth = new Map<number, StructureData[]>();
+  for (const structure of Object.values(region.structures ?? {})) {
+    const frontDepth =
+      structure.originX + structure.width - 1 + (structure.originY + structure.height - 1);
+    let bucket = structuresByDepth.get(frontDepth);
+    if (!bucket) {
+      bucket = [];
+      structuresByDepth.set(frontDepth, bucket);
+    }
+    bucket.push(structure);
+  }
+
+  const heatmapMode: HeatmapMode = options.heatmapMode ?? 'none';
+  const vehiclesByDepth = new Map<number, Vehicle[]>();
+  if (options.vehicles && options.vehicles.length > 0) {
+    for (const v of options.vehicles) {
+      const depth = Math.max(v.tileX + v.tileY, v.nextX + v.nextY);
+      let bucket = vehiclesByDepth.get(depth);
+      if (!bucket) {
+        bucket = [];
+        vehiclesByDepth.set(depth, bucket);
+      }
+      bucket.push(v);
+    }
+  }
+
+  const preview = options.preview ?? null;
 
   for (let depth = minDepth; depth <= maxDepth; depth++) {
     const startX = Math.max(range.minX, depth - range.maxY);
@@ -246,12 +1194,190 @@ export function renderTerrain(
       const y = depth - x;
       const tile = tiles[y][x];
       const isHovered =
+        !preview &&
         options.hoveredTile !== null &&
         options.hoveredTile.x === x &&
         options.hoveredTile.y === y;
-      drawTile(ctx, tile, tiles, size, camera, biome, options.timeSec, isHovered);
+      drawTile(
+        ctx,
+        tile,
+        tiles,
+        region,
+        size,
+        camera,
+        biome,
+        options.timeSec,
+        isHovered,
+        weatherIntensity,
+        heatmapMode,
+      );
+    }
+
+    const vehBucket = vehiclesByDepth.get(depth);
+    if (vehBucket) {
+      for (const v of vehBucket) {
+        drawVehicle(ctx, v, tiles, camera, options.timeSec);
+      }
+    }
+
+    const bucket = structuresByDepth.get(depth);
+    if (bucket) {
+      for (const structure of bucket) {
+        const isLifted =
+          options.liftedStructureAnchor != null &&
+          structure.originX === options.liftedStructureAnchor.x &&
+          structure.originY === options.liftedStructureAnchor.y;
+        drawStructureSprite(ctx, structure, tiles, camera, { lifted: isLifted });
+      }
     }
   }
+
+  // Smooth Day/Night ambient tint + glowing streetlights & illuminated windows
+  if (lighting) {
+    drawDayNightLightingAndLights(
+      ctx,
+      width,
+      height,
+      region,
+      camera,
+      range,
+      lighting,
+      options.timeSec,
+    );
+  }
+
+  // Draw floating `!` warning badges on top of structures so they stay readable
+  for (const structure of Object.values(region.structures ?? {})) {
+    const inView =
+      structure.originX + structure.width - 1 >= range.minX &&
+      structure.originX <= range.maxX &&
+      structure.originY + structure.height - 1 >= range.minY &&
+      structure.originY <= range.maxY;
+    if (!inView) continue;
+    const isLifted =
+      options.liftedStructureAnchor != null &&
+      structure.originX === options.liftedStructureAnchor.x &&
+      structure.originY === options.liftedStructureAnchor.y;
+    if (isLifted) continue;
+    const sprite = getStructureSprite(structure.defId);
+    drawWarningBadge(
+      ctx,
+      structure,
+      region,
+      camera,
+      options.timeSec,
+      sprite.logicalHeight,
+      sprite.anchorY,
+    );
+  }
+
+  // Selected target highlight while Quick Edit menu is open
+  if (options.selectedHighlight) {
+    const sel = options.selectedHighlight;
+    const zoom = camera.zoom;
+    const hw = HALF_W * zoom;
+    const hh = HALF_H * zoom;
+    for (let dy = 0; dy < sel.height; dy++) {
+      for (let dx = 0; dx < sel.width; dx++) {
+        const tx = sel.x + dx;
+        const ty = sel.y + dy;
+        if (ty < 0 || ty >= size || tx < 0 || tx >= size) continue;
+        const tile = tiles[ty][tx];
+        const drawElev = tile.elevation === 0 ? -0.18 : tile.elevation;
+        const c = gridToScreen(tx, ty, drawElev, camera);
+        drawDiamondPath(ctx, c.x, c.y, hw - 0.5, hh - 0.5);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = Math.max(2, 2.6 * zoom);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Placement / Bulldoze / Move preview overlay drawn on top for instant clarity.
+  if (preview && preview.tiles.length > 0) {
+    const zoom = camera.zoom;
+    const hw = HALF_W * zoom;
+    const hh = HALF_H * zoom;
+    const isBulldoze = Boolean(options.isBulldozePreview);
+    const fill = isBulldoze
+      ? preview.valid
+        ? 'rgba(239, 68, 68, 0.42)'
+        : 'rgba(148, 163, 184, 0.25)'
+      : preview.valid
+        ? 'rgba(34, 197, 94, 0.36)'
+        : 'rgba(239, 68, 68, 0.42)';
+    const stroke = isBulldoze
+      ? preview.valid
+        ? '#f87171'
+        : '#cbd5e1'
+      : preview.valid
+        ? '#4ade80'
+        : '#f87171';
+
+    for (const pos of preview.tiles) {
+      if (pos.y < 0 || pos.y >= size || pos.x < 0 || pos.x >= size) continue;
+      const tile = tiles[pos.y][pos.x];
+      const drawElev = tile.elevation === 0 ? -0.18 : tile.elevation;
+      const c = gridToScreen(pos.x, pos.y, drawElev, camera);
+      drawDiamondPath(ctx, c.x, c.y, hw - 0.5, hh - 0.5);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = Math.max(1.8, 2.4 * zoom);
+      ctx.stroke();
+    }
+  }
+
+  // Translucent ghost sprite when dragging a Structure during Quick Edit move
+  if (options.ghostStructure) {
+    const g = options.ghostStructure;
+    drawStructureSprite(ctx, g, tiles, camera, {
+      lifted: true,
+      alpha: g.valid ? 0.72 : 0.42,
+    });
+  }
+
+  // Tropical rain streaks, overcast tint, and brief storm lightning
+  drawWeatherAtmosphere(ctx, width, height, weatherType, weatherIntensity, options.timeSec);
+
+  // Long-press 450ms radial progress ring around the cursor
+  if (options.longPressIndicator) {
+    const { x, y, progress, canMove } = options.longPressIndicator;
+    const clamped = Math.max(0, Math.min(1, progress));
+    const radius = 24;
+    const startAngle = -Math.PI / 2;
+    const endAngle = startAngle + clamped * Math.PI * 2;
+
+    ctx.save();
+    // Subtle dark backing disk
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.stroke();
+
+    // Progress arc
+    ctx.beginPath();
+    ctx.arc(x, y, radius, startAngle, endAngle);
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = canMove ? '#4ade80' : '#f87171';
+    ctx.stroke();
+
+    // Center dot
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = canMove ? '#bbf7d0' : '#fecaca';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Silence unused import lint if anchorKey is only used for future lookups
+  void anchorKey;
 }
 
 /** Draws a clean top-down preview map of a Biome terrain onto a small card canvas. */
