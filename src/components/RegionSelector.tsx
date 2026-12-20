@@ -34,11 +34,34 @@ function BiomePreviewCanvas({ biomeId }: { biomeId: BiomeId }) {
 }
 
 export const RegionSelector: React.FC = () => {
-  const { regions, createAndOpenRegion, openRegion, deleteRegion } = useGameStore();
+  const {
+    regions,
+    createAndOpenRegion,
+    openRegion,
+    renameRegion,
+    deleteRegion,
+    exportRegionJson,
+    importRegionJson,
+  } = useGameStore();
   const [selectedBiome, setSelectedBiome] = useState<BiomeId>('bac_bo');
   const [regionName, setRegionName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeBiome = getBiomeDefinition(selectedBiome);
+
+  const showNotice = (text: string, tone: 'success' | 'error') => {
+    setNotice({ text, tone });
+  };
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const handleCreate = (biomeOverride?: BiomeId) => {
     const targetBiome = biomeOverride ?? selectedBiome;
@@ -46,6 +69,48 @@ export const RegionSelector: React.FC = () => {
     const trimmed = regionName.trim();
     const finalName = trimmed.length > 0 ? trimmed : `${def.name} #${regions.length + 1}`;
     createAndOpenRegion(finalName, targetBiome);
+  };
+
+  const handleStartRename = (id: string, currentName: string) => {
+    setEditingId(id);
+    setEditingName(currentName);
+    setConfirmDeleteId(null);
+  };
+
+  const handleCommitRename = (id: string) => {
+    const trimmed = editingName.trim();
+    if (!trimmed) {
+      setEditingId(null);
+      return;
+    }
+    const ok = renameRegion(id, trimmed);
+    if (ok) {
+      showNotice(`Đã đổi tên vùng đất thành "${trimmed}".`, 'success');
+    }
+    setEditingId(null);
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    deleteRegion(id);
+    setConfirmDeleteId(null);
+    showNotice(`Đã xóa vùng đất "${name}".`, 'success');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = importRegionJson(text, false);
+      if (res.ok && res.region) {
+        showNotice(`Đã nhập thành công "${res.region.name}".`, 'success');
+      } else {
+        showNotice(res.error ?? 'File JSON không hợp lệ.', 'error');
+      }
+    } catch {
+      showNotice('Không thể đọc nội dung file JSON.', 'error');
+    }
   };
 
   return (
@@ -186,49 +251,187 @@ export const RegionSelector: React.FC = () => {
           </div>
         </section>
 
-        {/* Saved Regions in session */}
-        {regions.length > 0 && (
-          <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-sky-200/70">
-              Vùng Đất Đã Tạo ({regions.length})
-            </h2>
+        {/* Saved Regions in localStorage */}
+        <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-sky-200/80">
+                Vùng Đất Đã Lưu ({regions.length})
+              </h2>
+              <p className="mt-0.5 text-[11px] text-sky-100/60">
+                Tự động lưu trên trình duyệt mỗi 30 giây và khi rời bản đồ.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="cursor-pointer rounded-xl border border-amber-300/40 bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/25"
+              >
+                ⬆️ Nhập JSON
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          {notice && (
+            <div
+              className={`mb-3 rounded-xl border px-3.5 py-2 text-xs font-medium ${
+                notice.tone === 'error'
+                  ? 'border-red-400/50 bg-red-950/70 text-red-200'
+                  : 'border-emerald-400/50 bg-emerald-950/70 text-emerald-200'
+              }`}
+            >
+              {notice.text}
+            </div>
+          )}
+
+          {regions.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-white/15 bg-white/5 px-4 py-6 text-center text-xs text-sky-100/65">
+              Chưa có vùng đất nào được lưu. Chọn một mẫu địa hình phía trên để tạo mới hoặc nhập
+              từ file <code className="rounded bg-black/30 px-1 text-amber-200">.json</code>.
+            </p>
+          ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {regions.map((region) => {
                 const def = getBiomeDefinition(region.biome);
+                const isEditing = editingId === region.id;
+                const isConfirmDelete = confirmDeleteId === region.id;
+                const savedTime = new Date(region.updatedAt).toLocaleString('vi-VN', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+
                 return (
                   <div
                     key={region.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
+                    className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-white">{region.name}</p>
-                      <p className="text-xs text-sky-200/70">
-                        {def.name} · {region.budget.toLocaleString('vi-VN')} VNĐ
+                      {isEditing ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={editingName}
+                            autoFocus
+                            onChange={(e) => setEditingName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleCommitRename(region.id);
+                              if (e.key === 'Escape') setEditingId(null);
+                            }}
+                            className="min-w-0 flex-1 rounded-lg border border-amber-300/60 bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleCommitRename(region.id)}
+                            className="cursor-pointer rounded-lg bg-emerald-500 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-400"
+                          >
+                            Lưu
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="cursor-pointer rounded-lg bg-white/10 px-2 py-1 text-[11px] text-white/80 hover:bg-white/20"
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="truncate text-sm font-bold text-white">{region.name}</p>
+                          <span className="shrink-0 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                            Cấp {region.tier ?? 1}
+                          </span>
+                        </div>
+                      )}
+
+                      <p className="mt-1 text-xs text-sky-200/75">
+                        {def.name} · Dân số {(region.population ?? 0).toLocaleString('vi-VN')}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-sky-100/60">
+                        {region.budget.toLocaleString('vi-VN')} VNĐ · T{region.month}/{region.year} · Lưu {savedTime}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/10 pt-2.5">
                       <button
                         type="button"
                         onClick={() => openRegion(region.id)}
                         className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-400"
                       >
-                        Vào
+                        Vào bản đồ
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteRegion(region.id)}
-                        className="cursor-pointer rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium text-rose-200 transition hover:bg-rose-500/30"
-                        title="Xóa vùng đất"
-                      >
-                        Xóa
-                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleStartRename(region.id, region.name)}
+                          className="cursor-pointer rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-medium text-sky-100 transition hover:bg-white/20"
+                          title="Đổi tên vùng đất"
+                        >
+                          Đổi tên
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ok = exportRegionJson(region.id);
+                            if (ok) {
+                              showNotice(`Đã xuất JSON cho "${region.name}".`, 'success');
+                            } else {
+                              showNotice('Xuất JSON thất bại.', 'error');
+                            }
+                          }}
+                          className="cursor-pointer rounded-lg bg-sky-500/20 px-2 py-1.5 text-[11px] font-medium text-sky-100 transition hover:bg-sky-500/35"
+                          title="Xuất file JSON"
+                        >
+                          Xuất
+                        </button>
+                        {isConfirmDelete ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(region.id, region.name)}
+                              className="cursor-pointer rounded-lg bg-rose-500 px-2 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-400"
+                            >
+                              Chắc chắn?
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="cursor-pointer rounded-lg bg-white/10 px-2 py-1.5 text-[11px] text-white/80 hover:bg-white/20"
+                            >
+                              Hủy
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteId(region.id);
+                              setEditingId(null);
+                            }}
+                            className="cursor-pointer rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/30"
+                            title="Xóa vùng đất"
+                          >
+                            Xóa
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
               })}
             </div>
-          </section>
-        )}
+          )}
+        </section>
       </main>
     </div>
   );

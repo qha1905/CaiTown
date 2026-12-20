@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Serialize/deserialize JSON bảo toàn toàn bộ trạng thái **Region** (lưới 48×48, công trình multi-tile, `Drain`, `Embankment`, ngân sách, ngày/tháng, cấp độ, thời tiết, cài đặt bão) và xử lý an toàn dữ liệu lỗi khi Import (có unit test).
-- [ ] Auto-save mỗi 30s và khi rời **Region**; màn hình Chọn Bản Đồ hỗ trợ đầy đủ Tạo mới, Đổi tên, Xóa, Export JSON và Import JSON.
-- [ ] Toàn bộ test Vitest pass và `npm run build` hoàn tất sạch lỗi TypeScript / bundler.
+- [x] Serialize/deserialize JSON bảo toàn toàn bộ trạng thái **Region** (lưới 48×48, công trình multi-tile, `Drain`, `Embankment`, ngân sách, ngày/tháng, cấp độ, thời tiết, cài đặt bão) và xử lý an toàn dữ liệu lỗi khi Import (có unit test).
+- [x] Auto-save mỗi 30s và khi rời **Region**; màn hình Chọn Bản Đồ hỗ trợ đầy đủ Tạo mới, Đổi tên, Xóa, Export JSON và Import JSON.
+- [x] Toàn bộ test Vitest pass và `npm run build` hoàn tất sạch lỗi TypeScript / bundler.
 - [ ] Kiểm chứng mượt mà trên trình duyệt: không còn chuỗi UI tiếng Anh lẫn lộn, các nút HUD phản hồi nhạy và bố cục responsive rõ ràng.
