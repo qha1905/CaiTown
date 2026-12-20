@@ -93,6 +93,9 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<BuildCategoryId | null>(null);
   const [trafficGroup, setTrafficGroup] = useState<'roads' | 'transit' | null>(null);
+  const [serviceGroup, setServiceGroup] = useState<
+    'fire' | 'education' | 'health' | 'police' | 'park' | null
+  >(null);
 
   useEffect(() => {
     onMenuStateChange?.(menuOpen, selectedCategory);
@@ -177,6 +180,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
           onSelectTool({ kind: 'none' });
         } else if (selectedCategory === 'traffic' && trafficGroup !== null) {
           setTrafficGroup(null);
+        } else if (selectedCategory === 'service' && serviceGroup !== null) {
+          setServiceGroup(null);
         } else if (selectedCategory !== null) {
           setSelectedCategory(null);
         } else if (menuOpen) {
@@ -186,7 +191,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTool.kind, menuOpen, onSelectTool, selectedCategory, trafficGroup]);
+  }, [activeTool.kind, menuOpen, onSelectTool, selectedCategory, trafficGroup, serviceGroup]);
 
   const handleToggleBuildMenu = () => {
     setMenuOpen((prev) => !prev);
@@ -280,8 +285,11 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     onClick={() => {
                       if (selectedCategory === 'traffic' && trafficGroup !== null) {
                         setTrafficGroup(null);
+                      } else if (selectedCategory === 'service' && serviceGroup !== null) {
+                        setServiceGroup(null);
                       } else {
                         setTrafficGroup(null);
+                        setServiceGroup(null);
                         setSelectedCategory(null);
                       }
                     }}
@@ -297,6 +305,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                   type="button"
                   onClick={() => {
                     setTrafficGroup(null);
+                    setServiceGroup(null);
                     setSelectedCategory(null);
                   }}
                   className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
@@ -314,6 +323,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                       type="button"
                       onClick={() => {
                         setTrafficGroup(null);
+                        setServiceGroup(null);
                         onSelectTool({ kind: 'none' });
                       }}
                       className="cursor-pointer rounded-md px-2 py-0.5 font-semibold text-amber-300 hover:bg-white/10"
@@ -327,6 +337,22 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     <span className="text-white/35">›</span>
                     <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-200">
                       {trafficGroup === 'roads' ? 'Đường xá' : 'Xe buýt & Ga tàu'}
+                    </span>
+                  </>
+                )}
+                {selectedCategory === 'service' && serviceGroup !== null && (
+                  <>
+                    <span className="text-white/35">›</span>
+                    <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-200">
+                      {serviceGroup === 'fire'
+                        ? 'Cứu hỏa'
+                        : serviceGroup === 'education'
+                          ? 'Giáo dục'
+                          : serviceGroup === 'health'
+                            ? 'Y tế'
+                            : serviceGroup === 'police'
+                              ? 'Công an'
+                              : 'Công viên & Chợ'}
                     </span>
                   </>
                 )}
@@ -794,7 +820,105 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     </button>
                   </>
                 )}
-                {getStructuresByCategory(selectedCategory).map((st) => {
+                {selectedCategory === 'service' && serviceGroup === null && (() => {
+                  const serviceDefs = getStructuresByCategory('service');
+                  const groups: Array<{
+                    id: 'fire' | 'education' | 'health' | 'police' | 'park';
+                    icon: string;
+                    label: string;
+                    desc: string;
+                    match: (id: string) => boolean;
+                  }> = [
+                    {
+                      id: 'fire',
+                      icon: '🚒',
+                      label: 'Cứu hỏa (PCCC)',
+                      desc: 'Phòng cháy chữa cháy & bảo vệ khu dân cư',
+                      match: (id) => id.includes('fire'),
+                    },
+                    {
+                      id: 'education',
+                      icon: '🎓',
+                      label: 'Giáo dục',
+                      desc: 'Trường tiểu học, Đại học nâng cao hạnh phúc',
+                      match: (id) => id.includes('school') || id.includes('university'),
+                    },
+                    {
+                      id: 'health',
+                      icon: '🏥',
+                      label: 'Y tế',
+                      desc: 'Trạm y tế & Bệnh viện đa khoa',
+                      match: (id) => id.includes('clinic') || id.includes('hospital'),
+                    },
+                    {
+                      id: 'police',
+                      icon: '👮',
+                      label: 'Công an',
+                      desc: 'Đồn công an giữ gìn an ninh trật tự',
+                      match: (id) => id.includes('police'),
+                    },
+                    {
+                      id: 'park',
+                      icon: '🌳',
+                      label: 'Công viên & Chợ',
+                      desc: 'Cây xanh chống ngập, hồ sen & chợ quê',
+                      match: (id) =>
+                        id.includes('park') ||
+                        id.includes('lotus') ||
+                        id.includes('market'),
+                    },
+                  ];
+                  return groups.map((grp) => {
+                    const items = serviceDefs.filter((s) => grp.match(s.id));
+                    const newCount = items.filter(
+                      (s) => s.unlockTier <= cityTier && newUnlockSet.has(s.id),
+                    ).length;
+                    return (
+                      <button
+                        key={grp.id}
+                        type="button"
+                        onClick={() => setServiceGroup(grp.id)}
+                        className={`relative flex w-44 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          newCount > 0
+                            ? 'border-amber-300/80 bg-amber-500/15 ring-1 ring-amber-300/40 hover:bg-amber-500/20'
+                            : 'border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        {newCount > 0 && (
+                          <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                            MỚI ({newCount})
+                          </span>
+                        )}
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-white/10 bg-slate-950/40 text-xl">
+                          {grp.icon}
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          {grp.label}
+                        </span>
+                        <span className="mt-0.5 text-[10px] text-sky-100/70">
+                          {items.length} công trình · {grp.desc}
+                        </span>
+                      </button>
+                    );
+                  });
+                })()}
+                {(selectedCategory !== 'service' || serviceGroup !== null) &&
+                  getStructuresByCategory(selectedCategory)
+                    .filter((st) => {
+                      if (selectedCategory !== 'service' || !serviceGroup) return true;
+                      if (serviceGroup === 'fire') return st.id.includes('fire');
+                      if (serviceGroup === 'education')
+                        return st.id.includes('school') || st.id.includes('university');
+                      if (serviceGroup === 'health')
+                        return st.id.includes('clinic') || st.id.includes('hospital');
+                      if (serviceGroup === 'police') return st.id.includes('police');
+                      return (
+                        st.id.includes('park') ||
+                        st.id.includes('lotus') ||
+                        st.id.includes('market')
+                      );
+                    })
+                    .map((st) => {
                   const locked = st.unlockTier > cityTier;
                   const isNew = !locked && newUnlockSet.has(st.id);
                   const isTutTarget = !locked && tutorialHighlight?.itemId === st.id;
