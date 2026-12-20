@@ -4,9 +4,9 @@
 
 **Blocked by:** 02: HD Vector Sprite Cache, Auto-tiling Đường/Cầu/Đê & Menu Xây dựng phân cấp
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Simulation API enforcing quy tắc **Quick Edit Mode**: di chuyển `Structure` đặt tay tốn 10%, xóa hoàn 50%, cấm di chuyển `Road`/`Embankment`/`Drain`/nhà `Zone` (có unit test).
-- [ ] Giữ chuột trái ~450ms (và touch cơ bản 1 ngón) hiển thị radial progress ring quanh con trỏ và hiệu ứng nhấc công trình khi kích hoạt.
-- [ ] Kéo thả **Structure** đặt tay hiển thị vùng preview xanh (hợp lệ) / đỏ (bị cản) đúng footprint multi-tile và cập nhật **Anchor Tile** khi thả.
-- [ ] Thả tại chỗ sau khi kích hoạt hiện menu nổi Di chuyển / Xóa theo đúng loại đối tượng; nhấn `Esc` hoặc bấm ra ngoài để hủy an toàn.
+- [x] Simulation API enforcing quy tắc **Quick Edit Mode**: di chuyển `Structure` đặt tay tốn 10%, xóa hoàn 50%, cấm di chuyển `Road`/`Embankment`/`Drain`/nhà `Zone` (có unit test).
+- [x] Giữ chuột trái ~450ms (và touch cơ bản 1 ngón) hiển thị radial progress ring quanh con trỏ và hiệu ứng nhấc công trình khi kích hoạt.
+- [x] Kéo thả **Structure** đặt tay hiển thị vùng preview xanh (hợp lệ) / đỏ (bị cản) đúng footprint multi-tile và cập nhật **Anchor Tile** khi thả.
+- [x] Thả tại chỗ sau khi kích hoạt hiện menu nổi Di chuyển / Xóa theo đúng loại đối tượng; nhấn `Esc` hoặc bấm ra ngoài để hủy an toàn.
