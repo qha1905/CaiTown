@@ -324,11 +324,13 @@ function getZoneVariantCount(defId: string): number {
     case 'zone_res_3':
       return 4;
     case 'zone_com_1':
-      return 7;
+      return 2;
     case 'zone_com_2':
-      return 6;
+      return 2;
     case 'zone_com_3':
-      return 4;
+      return 3;
+    case 'zone_com_4':
+      return 5;
     case 'zone_ind_1':
     case 'zone_ind_2':
       return 3;
@@ -938,22 +940,15 @@ function drawSpriteContent(
     }
 
     case 'zone_com_1': {
-      // Cửa hàng thương hiệu quen thuộc Việt Nam (7 mẫu: Ngô Gia, Highlands, GS25, Circle K, WinMart, KFC, Jollibee)
+      // Khu thương mại 1 ô: Hồng Trà Ngô Gia, Jollibee
       drawGroundBase(ctx, p, w, h, '#dbeafe', '#60a5fa');
       const brands = [
         { label: 'NGÔ GIA', bg: '#991b1b', txt: '#fde047', awning: '#b91c1c', wall: '#fef3c7', border: '#fde047' },
-        { label: 'HIGHLAND', bg: '#7f1d1d', txt: '#fef9c3', awning: '#451a03', wall: '#fffbeb', border: '#d97706' },
-        { label: 'GS25', bg: '#0284c7', txt: '#ffffff', awning: '#0369a1', wall: '#f0f9ff', border: '#38bdf8' },
-        { label: 'CIRCLE K', bg: '#dc2626', txt: '#ffffff', awning: '#f97316', wall: '#fff7ed', border: '#fed7aa' },
-        { label: 'WinMart', bg: '#dc2626', txt: '#fde047', awning: '#ef4444', wall: '#fef2f2', border: '#fde047' },
-        { label: 'KFC', bg: '#b91c1c', txt: '#ffffff', awning: '#dc2626', wall: '#ffffff', border: '#f8fafc' },
         { label: 'JOLLIBEE', bg: '#dc2626', txt: '#facc15', awning: '#ef4444', wall: '#fef9c3', border: '#facc15' },
       ];
       const b = brands[variant % brands.length]!;
       drawIsoBox(ctx, p, 0.16, 0.18, 0.68, 0.62, 0, 15, '#e2e8f0', b.wall, '#e2e8f0', '#475569');
-      // Mái hiên thương hiệu
       drawIsoBox(ctx, p, 0.13, 0.72, 0.74, 0.16, 7, 9, b.awning, b.awning, '#1e293b');
-      // Hộp đèn biển hiệu trên mái
       drawIsoBox(ctx, p, 0.16, 0.22, 0.68, 0.12, 15, 22, b.bg, b.bg, '#0f172a');
       const sp = p(0.5, 0.78, 19);
       drawBrandSign(ctx, sp.x, sp.y - 6, 30, 8.5, b.bg, b.txt, b.label, b.border);
@@ -961,15 +956,11 @@ function drawSpriteContent(
     }
 
     case 'zone_com_2': {
-      // Shophouse thương hiệu 2-3 tầng (6 mẫu: WinMart, Highlands, Jollibee, KFC, GS25, Circle K)
+      // Khu thương mại 2 ô: Highlands Coffee, KFC
       drawGroundBase(ctx, p, w, h, '#bfdbfe', '#3b82f6');
       const brands = [
-        { label: 'WinMart', bg: '#dc2626', txt: '#fde047', wallL: '#fef2f2', wallR: '#fecaca', roof: '#991b1b', h: 34 },
         { label: 'HIGHLAND', bg: '#7f1d1d', txt: '#fef9c3', wallL: '#fffbeb', wallR: '#fde68a', roof: '#451a03', h: 32 },
-        { label: 'JOLLIBEE', bg: '#dc2626', txt: '#facc15', wallL: '#fef9c3', wallR: '#fde047', roof: '#b91c1c', h: 36 },
         { label: 'KFC', bg: '#b91c1c', txt: '#ffffff', wallL: '#f8fafc', wallR: '#e2e8f0', roof: '#991b1b', h: 34 },
-        { label: 'GS25', bg: '#0284c7', txt: '#ffffff', wallL: '#e0f2fe', wallR: '#bae6fd', roof: '#0369a1', h: 38 },
-        { label: 'CIRCLE K', bg: '#dc2626', txt: '#ffffff', wallL: '#fff7ed', wallR: '#fed7aa', roof: '#ea580c', h: 34 },
       ];
       const b = brands[variant % brands.length]!;
       drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 0, b.h, '#e2e8f0', b.wallL, b.wallR, '#334155');
@@ -982,43 +973,45 @@ function drawSpriteContent(
     }
 
     case 'zone_com_3': {
-      // Trung tâm thương mại & Cao ốc văn phòng (4 mẫu hoàn toàn khác nhau)
-      drawGroundBase(ctx, p, w, h, '#dbeafe', '#2563eb');
-      if (variant % 4 === 0) {
-        // Mẫu A: Tháp kính xanh dương hiện đại có logo vàng
-        drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 14, '#cbd5e1', '#94a3b8', '#64748b');
-        drawIsoBox(ctx, p, 0.16, 0.16, 0.68, 0.68, 14, 58, '#bae6fd', '#38bdf8', '#0284c7', '#0369a1');
-        drawIsoBox(ctx, p, 0.24, 0.24, 0.52, 0.52, 58, 72, '#e0f2fe', '#0ea5e9', '#0369a1', '#075985');
-        const lp = p(0.5, 0.84, 50);
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath();
-        ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (variant % 4 === 1) {
-        // Mẫu B: Trung tâm thương mại (Mall) khối lớn mặt tiền LED đỏ vàng
-        drawIsoBox(ctx, p, 0.08, 0.1, 0.84, 0.8, 0, 26, '#f1f5f9', '#e2e8f0', '#cbd5e1', '#475569');
-        drawIsoBox(ctx, p, 0.12, 0.84, 0.76, 0.08, 16, 22, '#dc2626', '#b91c1c', '#991b1b');
-        drawIsoBox(ctx, p, 0.16, 0.18, 0.68, 0.52, 26, 36, '#fef3c7', '#38bdf8', '#0284c7', '#0369a1');
-        const sign = p(0.5, 0.88, 19);
-        drawBrandSign(ctx, sign.x, sign.y, 34, 9, '#dc2626', '#fde047', 'WinMart', '#fde047');
-        const sub = p(0.5, 0.88, 9);
-        drawBrandSign(ctx, sub.x - 10, sub.y, 16, 7, '#b91c1c', '#ffffff', 'KFC');
-        drawBrandSign(ctx, sub.x + 10, sub.y, 18, 7, '#0284c7', '#ffffff', 'GS25');
-      } else if (variant % 4 === 2) {
-        // Mẫu C: Cao ốc văn phòng kính xám bạc giật cấp
-        drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 0, 12, '#e2e8f0', '#64748b', '#475569');
-        drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 12, 48, '#f8fafc', '#94a3b8', '#475569', '#1e293b');
-        drawIsoBox(ctx, p, 0.28, 0.22, 0.44, 0.44, 48, 76, '#e2e8f0', '#cbd5e1', '#64748b', '#334155');
-        drawWindowGrid(ctx, p, 'left', 0.22, 0.82, 0.56, 16, 44, 3, 4, '#38bdf8');
-        drawWindowGrid(ctx, p, 'right', 0.82, 0.22, 0.56, 16, 44, 3, 4, '#bae6fd');
-      } else {
-        // Mẫu D: Tòa nhà xanh lục bảo có vườn treo trên mái
-        drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 10, '#d1fae5', '#64748b', '#475569');
-        drawIsoBox(ctx, p, 0.18, 0.18, 0.64, 0.64, 10, 56, '#a7f3d0', '#10b981', '#047857', '#065f46');
-        drawIsoBox(ctx, p, 0.22, 0.22, 0.56, 0.56, 56, 61, '#22c55e', '#16a34a', '#15803d');
-        const tp = p(0.5, 0.5, 61);
-        drawTree(ctx, tp.x, tp.y, 0.6, '#14532d', '#4ade80');
-      }
+      // Khu thương mại 3 ô: WinMart, GS25, Circle K
+      drawGroundBase(ctx, p, w, h, '#bfdbfe', '#2563eb');
+      const brands = [
+        { label: 'WinMart', bg: '#dc2626', txt: '#fde047', wallL: '#fef2f2', wallR: '#fecaca', roof: '#991b1b', accent: '#fde047', h: 42 },
+        { label: 'GS25', bg: '#0284c7', txt: '#ffffff', wallL: '#e0f2fe', wallR: '#bae6fd', roof: '#0369a1', accent: '#38bdf8', h: 44 },
+        { label: 'CIRCLE K', bg: '#dc2626', txt: '#ffffff', wallL: '#fff7ed', wallR: '#fed7aa', roof: '#ea580c', accent: '#f97316', h: 42 },
+      ];
+      const b = brands[variant % brands.length]!;
+      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, 0, 12, '#cbd5e1', '#94a3b8', '#64748b');
+      drawIsoBox(ctx, p, 0.15, 0.15, 0.7, 0.7, 12, b.h, '#f8fafc', b.wallL, b.wallR, '#334155');
+      drawWindowGrid(ctx, p, 'left', 0.19, 0.85, 0.62, 18, b.h - 5, 3, 3, b.accent);
+      drawIsoBox(ctx, p, 0.13, 0.13, 0.74, 0.74, b.h, b.h + 4, b.roof, b.roof, '#0f172a');
+      const sp = p(0.5, 0.86, 15);
+      drawBrandSign(ctx, sp.x, sp.y - 2, 34, 9, b.bg, b.txt, b.label, '#ffffff');
+      break;
+    }
+
+    case 'zone_com_4': {
+      // Khu thương mại ≥ 4 ô: Đại siêu thị / TTTM (Lotte, Vincom, GO!, Sense City, AEON Mall)
+      drawGroundBase(ctx, p, w, h, '#dbeafe', '#1d4ed8');
+      const malls = [
+        { label: 'LOTTE', bg: '#dc2626', txt: '#ffffff', bodyL: '#f8fafc', bodyR: '#e2e8f0', crown: '#b91c1c', glass: '#38bdf8', h: 66 },
+        { label: 'VINCOM', bg: '#0284c7', txt: '#fde047', bodyL: '#e0f2fe', bodyR: '#7dd3fc', crown: '#dc2626', glass: '#0ea5e9', h: 72 },
+        { label: 'GO!', bg: '#ea580c', txt: '#ffffff', bodyL: '#fff7ed', bodyR: '#fed7aa', crown: '#dc2626', glass: '#fb923c', h: 48 },
+        { label: 'SENSE', bg: '#db2777', txt: '#ffffff', bodyL: '#fdf2f8', bodyR: '#fbcfe8', crown: '#be185d', glass: '#f472b6', h: 58 },
+        { label: 'AEON', bg: '#7e22ce', txt: '#ffffff', bodyL: '#faf5ff', bodyR: '#e9d5ff', crown: '#581c87', glass: '#c084fc', h: 54 },
+      ];
+      const m = malls[variant % malls.length]!;
+      // Wide podium base
+      drawIsoBox(ctx, p, 0.08, 0.08, 0.84, 0.84, 0, 18, '#e2e8f0', '#cbd5e1', '#94a3b8', '#475569');
+      // Main tower/atrium body
+      drawIsoBox(ctx, p, 0.14, 0.14, 0.72, 0.72, 18, m.h, '#f8fafc', m.bodyL, m.bodyR, '#334155');
+      drawWindowGrid(ctx, p, 'left', 0.18, 0.86, 0.64, 24, m.h - 6, 3, 4, m.glass);
+      drawWindowGrid(ctx, p, 'right', 0.86, 0.18, 0.64, 24, m.h - 6, 3, 4, m.glass);
+      // Signature crown band
+      drawIsoBox(ctx, p, 0.12, 0.12, 0.76, 0.76, m.h, m.h + 6, m.crown, m.crown, '#0f172a');
+      // Large illuminated rooftop mall signboard
+      const sp = p(0.5, 0.88, 16);
+      drawBrandSign(ctx, sp.x, sp.y - 4, 36, 10, m.bg, m.txt, m.label, '#ffffff');
       break;
     }
 
@@ -1399,8 +1392,11 @@ export function getStructureSprite(defId: string, variantKey = 0): CachedSprite 
           defId === 'stadium_vn' ||
           defId === 'city_hall_vn'
         ? 95
-        : defId === 'zone_res_3' || defId === 'zone_com_3' || defId === 'zone_ind_3'
-          ? 92
+        : defId === 'zone_res_3' ||
+            defId === 'zone_com_3' ||
+            defId === 'zone_com_4' ||
+            defId === 'zone_ind_3'
+          ? 96
           : Math.max(w, h) === 2
             ? 78
             : 62;

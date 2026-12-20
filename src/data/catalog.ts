@@ -634,7 +634,17 @@ export const ZONE_BUILDING_DEFINITIONS: StructureDefinition[] = [
     width: 1,
     height: 1,
     cost: 0,
-    description: 'Tòa nhà thương mại kính hiện đại thu hút khách hàng.',
+    description: 'Cửa hàng tiện lợi & siêu thị WinMart, GS25, Circle K.',
+    unlockTier: 1,
+  },
+  {
+    id: 'zone_com_4',
+    name: 'Đại siêu thị / TTTM lớn',
+    category: 'service',
+    width: 1,
+    height: 1,
+    cost: 0,
+    description: 'Lotte Mart, Vincom, GO!, Sense City, AEON Mall trên khu thương mại ≥ 4 ô.',
     unlockTier: 1,
   },
   // Sản xuất (Industrial)

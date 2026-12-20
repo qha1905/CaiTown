@@ -399,7 +399,12 @@ export function canZoneGrowOrUpgrade(
   const st = region.structures[key];
   if (!st || st.isManual || st.damaged) return false;
   const level = st.level ?? 1;
-  if (level >= 3) return false;
+  if (level >= 3) {
+    if (tile.zone === 'commercial' && st.defId === 'zone_com_3') {
+      return getZoneClusterSize(region.tiles, tile.x, tile.y, 'commercial') >= 4;
+    }
+    return false;
+  }
 
   // Upgrading to level 3 requires decent happiness or at least one civic service/park/landmark
   if (level === 2) {
@@ -512,6 +517,41 @@ export function stepZoneGrowth(
       const st = region.structures[key];
       if (!st || st.isManual) continue;
       const currentLevel = st.level ?? 1;
+      if (useClusterDensity && zone === 'commercial') {
+        const clusterSize = getZoneClusterSize(region.tiles, tile.x, tile.y, 'commercial');
+        if (clusterSize === 1) {
+          if (st.defId !== 'zone_com_1' || st.level !== 1) {
+            st.level = 1;
+            st.defId = 'zone_com_1';
+            changed += 1;
+          }
+          continue;
+        }
+        if (clusterSize === 2) {
+          if (currentLevel < 2 || st.defId !== 'zone_com_2') {
+            st.level = 2;
+            st.defId = 'zone_com_2';
+            changed += 1;
+          }
+          continue;
+        }
+        if (clusterSize === 3) {
+          if (currentLevel < 3 || st.defId !== 'zone_com_3') {
+            st.level = 3;
+            st.defId = 'zone_com_3';
+            changed += 1;
+          }
+          continue;
+        }
+        // clusterSize >= 4: Mega-mall / supermarket tier (Lotte, Vincom, GO!, Sense City, AEON)
+        if (st.defId !== 'zone_com_4') {
+          st.level = 3;
+          st.defId = 'zone_com_4';
+          changed += 1;
+        }
+        continue;
+      }
+
       const nextLevel = clamp(currentLevel + 1, 1, 3) as 1 | 2 | 3;
       if (nextLevel !== st.level) {
         if (useClusterDensity) {
