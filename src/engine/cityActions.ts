@@ -441,6 +441,8 @@ export function placeStructure(
     return { ok: true, cost: def.cost };
   }
   const key = anchorKey(originX, originY);
+  const area = def.width * def.height;
+  const buildDurationMs = area >= 9 ? 6500 : area >= 4 ? 4500 : 2500;
   const structure: StructureData = {
     id: `str_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     defId: def.id,
@@ -451,6 +453,8 @@ export function placeStructure(
     paidCost: def.cost,
     isManual: true,
     level: 1,
+    buildDurationMs,
+    buildEndsAt: Date.now() + buildDurationMs,
   };
 
   region.structures[key] = structure;

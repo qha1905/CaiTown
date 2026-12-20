@@ -182,10 +182,22 @@ function drawRoadTile(
   tile: Tile,
   tiles: Tile[][],
   wetLevel: number,
+  structures?: Record<string, StructureData>,
 ): void {
   if (!tile.road) return;
   const def = getRoadDefinition(tile.road.type);
-  const mask = getRoadBitmask(tiles, tile.x, tile.y);
+  let mask = getRoadBitmask(tiles, tile.x, tile.y);
+  if (structures) {
+    const isRoundabout = (tx: number, ty: number) => {
+      const anchor = tiles[ty]?.[tx]?.structureAnchor;
+      if (!anchor) return false;
+      return structures[anchorKey(anchor.x, anchor.y)]?.defId === 'roundabout_vn';
+    };
+    if (isRoundabout(tile.x, tile.y - 1)) mask |= DIR_N;
+    if (isRoundabout(tile.x + 1, tile.y)) mask |= DIR_E;
+    if (isRoundabout(tile.x, tile.y + 1)) mask |= DIR_S;
+    if (isRoundabout(tile.x - 1, tile.y)) mask |= DIR_W;
+  }
   const bridge = isBridgeTile(tile);
 
   // Elevate bridge deck cleanly above the water surface.
@@ -447,7 +459,10 @@ function drawEmbankmentTile(
 
 function drawStructureSprite(
   ctx: CanvasRenderingContext2D,
-  structure: Pick<StructureData, 'defId' | 'originX' | 'originY' | 'width' | 'height' | 'damaged'>,
+  structure: Pick<
+    StructureData,
+    'defId' | 'originX' | 'originY' | 'width' | 'height' | 'damaged' | 'buildEndsAt' | 'buildDurationMs'
+  >,
   tiles: Tile[][],
   camera: CameraState,
   opts?: { lifted?: boolean; alpha?: number; biome?: string },
@@ -490,6 +505,20 @@ function drawStructureSprite(
     ctx.restore();
   }
 
+  const now = Date.now();
+  const isBuilding =
+    !opts?.alpha &&
+    structure.buildEndsAt !== undefined &&
+    structure.buildDurationMs !== undefined &&
+    structure.buildDurationMs > 0 &&
+    now < structure.buildEndsAt;
+  const buildProgress = isBuilding
+    ? Math.max(
+        0,
+        Math.min(1, 1 - (structure.buildEndsAt! - now) / structure.buildDurationMs!),
+      )
+    : 1;
+
   const drawW = sprite.logicalWidth * zoom * scale;
   const drawH = sprite.logicalHeight * zoom * scale;
   const drawX = footprintCenter.x - sprite.anchorX * zoom * scale;
@@ -500,8 +529,32 @@ function drawStructureSprite(
     ctx.globalAlpha = opts.alpha;
   } else if (lifted) {
     ctx.globalAlpha = 0.92;
+  } else if (isBuilding) {
+    ctx.globalAlpha = 0.42 + buildProgress * 0.58;
   }
   ctx.drawImage(sprite.canvas as CanvasImageSource, drawX, drawY, drawW, drawH);
+
+  // Construction progress bar & percentage indicator while building
+  if (isBuilding && zoom >= 0.42) {
+    const barW = Math.max(30, 44 * Math.min(1.2, zoom));
+    const barH = 6;
+    const barX = footprintCenter.x - barW / 2;
+    const barY = footprintCenter.y - Math.max(18, drawH * 0.55);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(barX, barY, barW * buildProgress, barH);
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(barX - 2, barY - 2, barW + 4, barH + 4);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const remainSec = Math.max(0.1, (structure.buildEndsAt! - now) / 1000).toFixed(1);
+    ctx.fillText(`Đang xây ${Math.round(buildProgress * 100)}% (${remainSec}s)`, footprintCenter.x, barY - 4);
+  }
 
   // Light storm-damage indicator badge (wrench) without obscuring the building
   if (structure.damaged && !opts?.alpha && zoom >= 0.45) {
@@ -939,7 +992,7 @@ function drawTile(
   // Auto-tiled road / bridge / inline drain
   if (tile.road) {
     const wetLevel = Math.max(weatherIntensity, tile.waterAccumulation);
-    drawRoadTile(ctx, cx, cy, hw, hh, zoom, tile, tiles, wetLevel);
+    drawRoadTile(ctx, cx, cy, hw, hh, zoom, tile, tiles, wetLevel, region.structures);
   }
 
   // Rising floodwater overlay & ripples on flooded land tiles
@@ -1127,8 +1180,8 @@ function drawDayNightLightingAndLights(
   }
 
   // Illuminated windows on visible structures (hidden when overlays fade buildings)
-  if (hideBuildings) return;
-  for (const structure of Object.values(region.structures ?? {})) {
+  if (!hideBuildings) {
+    for (const structure of Object.values(region.structures ?? {})) {
     const inView =
       structure.originX + structure.width - 1 >= range.minX &&
       structure.originX <= range.maxX &&
@@ -1201,6 +1254,7 @@ function drawDayNightLightingAndLights(
         ctx.fillRect(center.x + sideOffset + spread * 0.65 - winW / 2, wy - winH / 2 + 1.2 * zoom, winW, winH);
       }
     }
+  }
   }
 
   ctx.restore();

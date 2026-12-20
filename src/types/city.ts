@@ -44,6 +44,9 @@ export interface StructureData {
   isManual: boolean;
   level?: number;
   damaged?: boolean;
+  /** Timestamp (ms) when construction finishes; undefined/past = completed. */
+  buildEndsAt?: number;
+  buildDurationMs?: number;
 }
 
 export type BuildCategoryId =
