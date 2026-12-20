@@ -112,7 +112,7 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
         counts.traffic += 1;
       }
     }
-    for (const cat of ['utility', 'service', 'landmark'] as const) {
+    for (const cat of ['traffic', 'utility', 'service', 'landmark'] as const) {
       for (const st of getStructuresByCategory(cat)) {
         if (newUnlockSet.has(st.id) && st.unlockTier <= cityTier) {
           counts[cat] += 1;
@@ -536,6 +536,80 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                     {EMBANKMENT_DEF.cost} VNĐ · ven nước
                   </span>
                 </button>
+
+                {/* Vietnamese Public Transit & Aviation Structures */}
+                {getStructuresByCategory('traffic').map((st) => {
+                  const locked = st.unlockTier > cityTier;
+                  const isNew = !locked && newUnlockSet.has(st.id);
+                  const reqText = locked ? getUnlockRequirementText(st.unlockTier) : '';
+                  const selected =
+                    !locked &&
+                    activeTool.kind === 'structure' &&
+                    activeTool.defId === st.id;
+                  const affordable = budget >= st.cost;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      aria-disabled={locked}
+                      title={
+                        locked
+                          ? `🔒 Mở khóa ở ${reqText}`
+                          : `${st.name} (${st.width}×${st.height}) — ${st.description}`
+                      }
+                      onClick={() => {
+                        if (locked) return;
+                        if (isNew) onAcknowledgeUnlock(st.id);
+                        chooseTool({ kind: 'structure', defId: st.id });
+                      }}
+                      className={`relative flex w-40 shrink-0 flex-col items-start rounded-xl border p-2 text-left transition ${
+                        locked
+                          ? 'cursor-not-allowed border-white/10 bg-slate-950/60 opacity-65'
+                          : selected
+                            ? 'cursor-pointer border-emerald-400 bg-emerald-500/20'
+                            : isNew
+                              ? 'cursor-pointer border-amber-300 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-300/50 hover:bg-amber-500/25'
+                              : 'cursor-pointer border-white/10 bg-white/5 hover:border-amber-300/60 hover:bg-white/10'
+                      }`}
+                    >
+                      {locked && (
+                        <span
+                          className="absolute right-1.5 top-1.5 rounded-md bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                          title={`Mở khóa ở ${reqText}`}
+                        >
+                          🔒 C{st.unlockTier}
+                        </span>
+                      )}
+                      {isNew && (
+                        <span className="absolute right-1.5 top-1.5 rounded-md bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow animate-pulse">
+                          MỚI
+                        </span>
+                      )}
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <StructureThumb defId={st.id} />
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                          {st.width}×{st.height}
+                        </span>
+                      </div>
+                      <span className="mt-1 w-full truncate text-xs font-bold text-white">
+                        {st.name}
+                      </span>
+                      {locked ? (
+                        <span className="w-full truncate text-[10px] font-semibold text-amber-200/90">
+                          {reqText}
+                        </span>
+                      ) : (
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            affordable ? 'text-amber-300' : 'text-red-400'
+                          }`}
+                        >
+                          {st.cost.toLocaleString('vi-VN')} VNĐ
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
 

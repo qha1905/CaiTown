@@ -690,6 +690,82 @@ function drawSpriteContent(
       break;
     }
 
+    case 'bus_stop': {
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      // Small sidewalk pad & blue Vietnamese bus shelter
+      drawIsoBox(ctx, p, 0.22, 0.28, 0.56, 0.3, 0, 14, '#e2e8f0', '#94a3b8', '#64748b');
+      drawIsoBox(ctx, p, 0.18, 0.24, 0.64, 0.38, 14, 18, '#0284c7', '#0369a1', '#075985');
+      // Yellow bus sign pole
+      const sp = p(0.8, 0.72, 0);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(sp.x, sp.y - 18);
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y - 19, 4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'bus_station': {
+      drawGroundBase(ctx, p, w, h, '#94a3b8', '#475569');
+      // Terminal building with blue arched roof
+      drawIsoBox(ctx, p, 0.2, 0.2, 1.55, 0.85, 0, 22, '#f8fafc', '#e2e8f0', '#cbd5e1');
+      drawIsoBox(ctx, p, 0.15, 0.15, 1.65, 0.95, 22, 28, '#2563eb', '#1d4ed8', '#1e40af');
+      // Parking bay markings + parked buses
+      drawIsoBox(ctx, p, 0.28, 1.25, 0.55, 0.24, 0, 9, '#4ade80', '#16a34a', '#15803d');
+      drawIsoBox(ctx, p, 1.05, 1.25, 0.55, 0.24, 0, 9, '#60a5fa', '#2563eb', '#1d4ed8');
+      break;
+    }
+
+    case 'train_station': {
+      drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
+      // Track strip along the back
+      drawIsoBox(ctx, p, 0.05, 0.15, 1.9, 0.35, 0, 3, '#475569', '#334155', '#1e293b');
+      // Classic yellow Vietnamese colonial station facade (Ga Hà Nội / Ga Sài Gòn)
+      drawIsoBox(ctx, p, 0.2, 0.55, 1.6, 0.9, 0, 26, '#fef08a', '#facc15', '#ca8a04');
+      // Terracotta pitched roof band
+      drawIsoBox(ctx, p, 0.14, 0.5, 1.72, 1.0, 26, 33, '#dc2626', '#b91c1c', '#991b1b');
+      // Central clock pediment
+      drawIsoBox(ctx, p, 0.72, 0.55, 0.56, 0.9, 33, 44, '#fef08a', '#eab308', '#a16207');
+      // Train carriage
+      drawIsoBox(ctx, p, 0.35, 0.2, 0.9, 0.26, 3, 12, '#f8fafc', '#0284c7', '#0369a1');
+      break;
+    }
+
+    case 'metro_station': {
+      drawGroundBase(ctx, p, w, h, '#e2e8f0', '#94a3b8');
+      // Elevated concrete viaduct piers
+      drawIsoBox(ctx, p, 0.3, 0.75, 0.22, 0.5, 0, 18, '#cbd5e1', '#94a3b8', '#64748b');
+      drawIsoBox(ctx, p, 1.48, 0.75, 0.22, 0.5, 0, 18, '#cbd5e1', '#94a3b8', '#64748b');
+      // Elevated deck
+      drawIsoBox(ctx, p, 0.02, 0.55, 1.96, 0.9, 18, 24, '#f1f5f9', '#cbd5e1', '#94a3b8');
+      // Modern glass canopy (Cát Linh / Bến Thành style)
+      drawIsoBox(ctx, p, 0.22, 0.48, 1.56, 1.04, 24, 38, '#7dd3fc', '#0ea5e9', '#0284c7', '#e0f2fe');
+      // Sleek green/white Metro train visible inside
+      drawIsoBox(ctx, p, 0.38, 0.72, 1.1, 0.36, 24, 32, '#f8fafc', '#22c55e', '#16a34a');
+      break;
+    }
+
+    case 'airport_vn': {
+      drawGroundBase(ctx, p, w, h, '#64748b', '#334155');
+      // Runway strip with white centerline
+      drawIsoBox(ctx, p, 0.1, 2.0, 2.8, 0.75, 0, 2, '#334155', '#1e293b', '#0f172a');
+      // Sweeping modern terminal building (Nội Bài / Tân Sơn Nhất)
+      drawIsoBox(ctx, p, 0.35, 0.35, 2.2, 1.15, 0, 20, '#f8fafc', '#e2e8f0', '#cbd5e1');
+      drawIsoBox(ctx, p, 0.28, 0.28, 2.34, 1.29, 20, 28, '#38bdf8', '#0284c7', '#0369a1', '#e0f2fe');
+      // Air Traffic Control Tower
+      drawIsoBox(ctx, p, 2.15, 0.5, 0.45, 0.45, 0, 56, '#f8fafc', '#cbd5e1', '#94a3b8');
+      drawIsoBox(ctx, p, 2.02, 0.37, 0.71, 0.71, 56, 68, '#bae6fd', '#0ea5e9', '#0369a1');
+      // Stylized parked jet airplane
+      drawIsoBox(ctx, p, 0.75, 2.2, 0.95, 0.24, 2, 10, '#f8fafc', '#cbd5e1', '#0284c7');
+      drawIsoBox(ctx, p, 1.05, 1.85, 0.28, 0.95, 5, 7, '#f8fafc', '#cbd5e1', '#94a3b8');
+      break;
+    }
+
     case 'police_station': {
       drawGroundBase(ctx, p, w, h, '#cbd5e1', '#64748b');
       // Main police building (cream walls + blue badge trim)

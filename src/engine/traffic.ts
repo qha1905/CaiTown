@@ -253,6 +253,36 @@ export function updateTrafficLoadFromVehicles(
     }
   }
 
+  // Public transit stations reduce nearby congestion pressure within their service radius.
+  const transitRelief = new Float32Array(size * size);
+  const TRANSIT_RELIEF: Record<string, { radius: number; relief: number }> = {
+    bus_stop: { radius: 4, relief: 0.16 },
+    bus_station: { radius: 7, relief: 0.28 },
+    train_station: { radius: 8, relief: 0.3 },
+    metro_station: { radius: 10, relief: 0.42 },
+  };
+  for (const st of Object.values(region.structures)) {
+    const spec = TRANSIT_RELIEF[st.defId];
+    if (!spec) continue;
+    const eff = st.damaged ? spec.relief * 0.5 : spec.relief;
+    const cx = st.originX + (st.width - 1) / 2;
+    const cy = st.originY + (st.height - 1) / 2;
+    const minX = Math.max(0, Math.floor(cx - spec.radius));
+    const maxX = Math.min(size - 1, Math.ceil(cx + spec.radius));
+    const minY = Math.max(0, Math.floor(cy - spec.radius));
+    const maxY = Math.min(size - 1, Math.ceil(cy + spec.radius));
+    const rSq = spec.radius * spec.radius + 0.01;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        if (dx * dx + dy * dy <= rSq) {
+          transitRelief[y * size + x] = Math.min(0.65, transitRelief[y * size + x] + eff);
+        }
+      }
+    }
+  }
+
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const tile = tiles[y][x];
@@ -307,11 +337,13 @@ export function updateTrafficLoadFromVehicles(
                 : 1.12;
 
       const liveNudge = Math.min(8, vehicleWeight[y * size + x] * 0.45);
+      const reliefMult = 1 - transitRelief[y * size + x];
       const targetLoad = clamp(
         (nearbyLoad + intersectionBonus + liveNudge) *
           weatherCongestionMult *
           floodMult *
-          laneCap,
+          laneCap *
+          reliefMult,
         0,
         100,
       );

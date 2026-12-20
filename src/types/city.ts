@@ -54,7 +54,7 @@ export type BuildCategoryId =
 export interface StructureDefinition {
   id: string;
   name: string;
-  category: Exclude<BuildCategoryId, 'traffic' | 'zone'>;
+  category: Exclude<BuildCategoryId, 'zone'>;
   width: number;
   height: number;
   cost: number;

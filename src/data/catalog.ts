@@ -403,6 +403,63 @@ export const STRUCTURE_DEFINITIONS: StructureDefinition[] = [
     unlockTier: 5,
     serviceRadius: 16,
   },
+
+  // Hạ tầng giao thông công cộng Việt Nam
+  {
+    id: 'bus_stop',
+    name: 'Trạm xe buýt',
+    category: 'traffic',
+    width: 1,
+    height: 1,
+    cost: 350,
+    description: 'Nhà chờ xe buýt mái xanh đặc trưng, giảm kẹt xe bán kính 4 ô.',
+    unlockTier: 2,
+    serviceRadius: 4,
+  },
+  {
+    id: 'bus_station',
+    name: 'Bến xe khách',
+    category: 'traffic',
+    width: 2,
+    height: 2,
+    cost: 1600,
+    description: 'Bến xe liên tỉnh kiểu Miền Đông / Mỹ Đình, giảm kẹt xe bán kính 7 ô.',
+    unlockTier: 3,
+    serviceRadius: 7,
+  },
+  {
+    id: 'train_station',
+    name: 'Ga tàu hỏa Bắc-Nam',
+    category: 'traffic',
+    width: 2,
+    height: 2,
+    cost: 2200,
+    description: 'Ga đường sắt kiến trúc vàng cổ điển kiểu Ga Hà Nội / Sài Gòn.',
+    unlockTier: 3,
+    serviceRadius: 8,
+  },
+  {
+    id: 'metro_station',
+    name: 'Ga Metro trên cao',
+    category: 'traffic',
+    width: 2,
+    height: 2,
+    cost: 3500,
+    description: 'Tuyến Metro kiểu Cát Linh / Bến Thành, giải tỏa kẹt xe mạnh bán kính 10 ô.',
+    unlockTier: 4,
+    serviceRadius: 10,
+  },
+  {
+    id: 'airport_vn',
+    name: 'Sân bay quốc tế',
+    category: 'traffic',
+    width: 3,
+    height: 3,
+    cost: 12000,
+    description: 'Sân bay hiện đại kiểu Nội Bài / Tân Sơn Nhất, tăng mạnh thương mại & du lịch.',
+    unlockTier: 5,
+    serviceRadius: 16,
+  },
 ];
 
 export const ZONE_BUILDING_DEFINITIONS: StructureDefinition[] = [
@@ -539,7 +596,7 @@ export function getZoneDefinition(zoneType: ZoneType): ZoneDefinition {
 }
 
 export function getStructuresByCategory(
-  category: Exclude<BuildCategoryId, 'traffic' | 'zone'>,
+  category: Exclude<BuildCategoryId, 'zone'>,
 ): StructureDefinition[] {
   return STRUCTURE_DEFINITIONS.filter((s) => s.category === category);
 }

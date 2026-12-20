@@ -51,16 +51,28 @@ describe('progression system (5 tiers dual condition)', () => {
     expect(tier2Ids).toContain('fire_station');
     expect(tier2Ids).toContain('school');
     expect(tier2Ids).toContain('one_pillar_pagoda');
+    expect(tier2Ids).toContain('bus_stop');
     expect(tier2Ids).not.toContain('ben_thanh_market');
 
     const tier3Ids = getUnlockedItemsForTier(3).map((i) => i.id);
-    expect(tier3Ids).toEqual(['highway', 'hospital', 'ben_thanh_market']);
+    expect(tier3Ids).toEqual([
+      'highway',
+      'hospital',
+      'ben_thanh_market',
+      'bus_station',
+      'train_station',
+    ]);
 
     const tier4Ids = getUnlockedItemsForTier(4).map((i) => i.id);
-    expect(tier4Ids).toEqual(['expressway', 'university', 'dragon_bridge']);
+    expect(tier4Ids).toEqual([
+      'expressway',
+      'university',
+      'dragon_bridge',
+      'metro_station',
+    ]);
 
     const tier5Ids = getUnlockedItemsForTier(5).map((i) => i.id);
-    expect(tier5Ids).toEqual(['landmark_81']);
+    expect(tier5Ids).toEqual(['landmark_81', 'airport_vn']);
   });
 
   it('checks unlock status for roads and structures accurately', () => {

@@ -90,7 +90,8 @@ export const TIER_DEFINITIONS: TierDefinition[] = [
   },
 ];
 
-const CATEGORY_LABELS: Record<'utility' | 'service' | 'landmark', string> = {
+const CATEGORY_LABELS: Record<'traffic' | 'utility' | 'service' | 'landmark', string> = {
+  traffic: 'Giao thông',
   utility: 'Tiện ích',
   service: 'Dịch vụ',
   landmark: 'Địa danh',
