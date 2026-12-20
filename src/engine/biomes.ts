@@ -109,6 +109,33 @@ export const BIOMES: BiomeDefinition[] = [
       treeHighlight: '#45946b',
     },
   },
+  {
+    id: 'dong_bang_lon',
+    name: 'Đồng Bằng Đô Thị',
+    subtitle: 'Bằng phẳng, không sông nước',
+    description:
+      'Quỹ đất phẳng rộng 100% không sông suối hay đồi núi — lý tưởng quy hoạch siêu đô thị như TP. Hồ Chí Minh, Hà Nội (tự đào kênh sông khi cần).',
+    weatherRiskLabel: 'Mưa rào đô thị',
+    tags: ['Phẳng 100%', 'TP.HCM / Hà Nội', 'Tự đào sông'],
+    accentColor: '#16a34a',
+    palette: {
+      waterDeep: '#1d6f96',
+      waterShallow: '#38bdf8',
+      waterFoam: '#e0f2fe',
+      lowLandTop: '#8cc65b',
+      lowLandAlt: '#7eb74e',
+      plainsTop: '#82bf54',
+      plainsAlt: '#75b148',
+      hillTop: '#6aa340',
+      hillAlt: '#5f9438',
+      cliffLeft: '#9a8468',
+      cliffRight: '#7d6951',
+      cliffDarkLeft: '#6e5c47',
+      cliffDarkRight: '#574938',
+      treeColor: '#2a7542',
+      treeHighlight: '#46a35f',
+    },
+  },
 ];
 
 export const BIOME_MAP: Record<BiomeId, BiomeDefinition> = BIOMES.reduce(

@@ -138,6 +138,9 @@ export function generateTerrain(
         case 'mien_trung':
           result = classifyMienTrung(x, y, size, seed);
           break;
+        case 'dong_bang_lon':
+          result = [2, 'grass'];
+          break;
       }
       const [elevation, surface] = result;
       row.push(createTile(x, y, elevation, surface, rng()));

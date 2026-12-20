@@ -1,4 +1,4 @@
-export type BiomeId = 'bac_bo' | 'mien_tay' | 'ven_song' | 'mien_trung';
+export type BiomeId = 'bac_bo' | 'mien_tay' | 'ven_song' | 'mien_trung' | 'dong_bang_lon';
 
 export type Elevation = 0 | 1 | 2 | 3;
 
@@ -109,6 +109,7 @@ export type ToolSelection =
   | { kind: 'drain' }
   | { kind: 'power_line' }
   | { kind: 'water_pipe' }
+  | { kind: 'canal' }
   | { kind: 'embankment' }
   | { kind: 'zone'; zoneType: ZoneType }
   | { kind: 'structure'; defId: string };

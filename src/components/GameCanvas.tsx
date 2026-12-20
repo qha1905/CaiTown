@@ -551,7 +551,8 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(
       tool.kind === 'embankment' ||
       tool.kind === 'drain' ||
       tool.kind === 'power_line' ||
-      tool.kind === 'water_pipe';
+      tool.kind === 'water_pipe' ||
+      tool.kind === 'canal';
 
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
       // Right-click (2) or middle-click (1) pans the camera (and cancels menu-move on right click).

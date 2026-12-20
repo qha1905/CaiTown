@@ -66,6 +66,8 @@ function getActiveToolLabel(tool: ToolSelection): string | null {
       return 'Dây điện (15 VNĐ/ô · kéo thẳng hoặc bấm 2 điểm)';
     case 'water_pipe':
       return 'Ống nước ngầm (15 VNĐ/ô · kéo thẳng hoặc bấm 2 điểm)';
+    case 'canal':
+      return 'Đường sông / Đào kênh (50 VNĐ/ô · kéo thẳng hoặc bấm 2 điểm tạo sông)';
     case 'embankment':
       return `${EMBANKMENT_DEF.name} (${EMBANKMENT_DEF.cost} VNĐ · dọc bờ nước)`;
     case 'zone': {
@@ -164,6 +166,8 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
         return 'Dây điện';
       case 'water_pipe':
         return 'Ống nước ngầm';
+      case 'canal':
+        return 'Đường sông / Đào kênh';
       case 'embankment':
         return EMBANKMENT_DEF.name;
       case 'zone':
@@ -550,6 +554,32 @@ export const BuildMenu: React.FC<BuildMenuProps> = ({
                           }`}
                         >
                           {bridgeCost.toLocaleString('vi-VN')} VNĐ · trên nước
+                        </span>
+                      </button>
+
+                      {/* Direct tool: Dig Canal / Create River */}
+                      <button
+                        type="button"
+                        onClick={() => chooseTool({ kind: 'canal' })}
+                        title="Kéo thẳng hoặc bấm 2 điểm trên đất trống để tự đào kênh / tạo sông mới"
+                        className={`relative flex w-40 shrink-0 cursor-pointer flex-col rounded-xl border p-2.5 text-left transition ${
+                          activeTool.kind === 'canal'
+                            ? 'border-sky-400 bg-sky-500/25'
+                            : 'border-white/10 bg-white/5 hover:border-sky-300/60 hover:bg-white/10'
+                        }`}
+                      >
+                        <div className="mb-1.5 flex h-10 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-950/60 text-lg">
+                          🌊
+                        </div>
+                        <span className="truncate text-xs font-bold text-white">
+                          Đường sông / Đào kênh
+                        </span>
+                        <span
+                          className={`mt-0.5 text-[11px] font-semibold ${
+                            budget >= 50 ? 'text-sky-300' : 'text-red-400'
+                          }`}
+                        >
+                          50 VNĐ/ô · tạo sông
                         </span>
                       </button>
 

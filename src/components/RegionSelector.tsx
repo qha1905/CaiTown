@@ -11,6 +11,7 @@ const PREVIEW_SEEDS: Record<BiomeId, number> = {
   mien_tay: 202602,
   ven_song: 202603,
   mien_trung: 202604,
+  dong_bang_lon: 202605,
 };
 
 function BiomePreviewCanvas({ biomeId }: { biomeId: BiomeId }) {
@@ -172,9 +173,9 @@ export const RegionSelector: React.FC = () => {
         {/* 4 Biome Cards */}
         <section>
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-sky-200/70">
-            4 Địa Hình Vùng (Biome) Việt Nam
+            5 Địa Hình Vùng (Biome) Việt Nam
           </h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {BIOMES.map((biome) => {
               const isSelected = biome.id === selectedBiome;
               return (

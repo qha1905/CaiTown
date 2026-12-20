@@ -189,6 +189,51 @@ export function placeWaterPipe(
   return { ok: true, cost: WATER_PIPE_COST };
 }
 
+export const CANAL_COST = 50;
+
+export function canDigCanal(
+  region: RegionState,
+  x: number,
+  y: number,
+): ActionResult {
+  if (!isInBounds(region.tiles, x, y)) {
+    return { ok: false, reason: 'Ngoài phạm vi bản đồ' };
+  }
+  const tile = region.tiles[y][x];
+  if (tile.elevation === 0) {
+    return { ok: false, reason: 'Ô này đã là mặt nước' };
+  }
+  if (tile.structureAnchor) {
+    return { ok: false, reason: 'Cần phá dỡ công trình trước khi đào kênh' };
+  }
+  if (tile.road) {
+    return { ok: false, reason: 'Cần xóa đường trước khi đào kênh' };
+  }
+  if (tile.zone) {
+    return { ok: false, reason: 'Cần xóa khu quy hoạch trước khi đào kênh' };
+  }
+  if (region.budget < CANAL_COST) {
+    return { ok: false, reason: 'Không đủ ngân sách', cost: CANAL_COST };
+  }
+  return { ok: true, cost: CANAL_COST };
+}
+
+export function digCanal(
+  region: RegionState,
+  x: number,
+  y: number,
+): ActionResult {
+  const check = canDigCanal(region, x, y);
+  if (!check.ok) return check;
+  const tile = region.tiles[y][x];
+  tile.elevation = 0;
+  tile.surface = 'river';
+  tile.waterAccumulation = 0;
+  delete tile.embankment;
+  region.budget -= CANAL_COST;
+  return { ok: true, cost: CANAL_COST };
+}
+
 export function placeRoad(
   region: RegionState,
   x: number,
@@ -540,6 +585,8 @@ export function applyTool(
       return placePowerLine(region, x, y);
     case 'water_pipe':
       return placeWaterPipe(region, x, y);
+    case 'canal':
+      return digCanal(region, x, y);
     case 'embankment':
       return placeEmbankment(region, x, y);
     case 'zone':
@@ -616,6 +663,16 @@ export function getPlacementPreview(
         refund: 0,
       };
     }
+    case 'canal': {
+      const res = canDigCanal(region, hover.x, hover.y);
+      return {
+        valid: res.ok,
+        reason: res.reason,
+        tiles: [{ x: hover.x, y: hover.y }],
+        cost: res.cost ?? 0,
+        refund: 0,
+      };
+    }
     case 'embankment': {
       const res = canPlaceEmbankment(region, hover.x, hover.y);
       return {
@@ -667,6 +724,7 @@ export function getDragSelectionTiles(
     tool.kind === 'drain' ||
     tool.kind === 'power_line' ||
     tool.kind === 'water_pipe' ||
+    tool.kind === 'canal' ||
     tool.kind === 'embankment'
   ) {
     const dx = end.x - start.x;

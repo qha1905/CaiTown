@@ -60,6 +60,7 @@ const VALID_BIOMES: ReadonlySet<string> = new Set<BiomeId>([
   'mien_tay',
   'ven_song',
   'mien_trung',
+  'dong_bang_lon',
 ]);
 
 const VALID_SURFACES: ReadonlySet<string> = new Set<TerrainSurface>([
