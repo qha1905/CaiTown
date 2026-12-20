@@ -1434,7 +1434,7 @@ export function renderTerrain(
   if (camera.zoom >= 0.42) {
     const zoom = camera.zoom;
     const deckLift = ELEV_STEP * zoom * 0.85;
-    const glow = lighting?.glowIntensity ?? 0;
+    const glow = lighting?.nightFactor ?? 0;
 
     const drawCableBridgeSpan = (
       x0: number,
