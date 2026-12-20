@@ -77,6 +77,12 @@ interface GameStoreState {
   settingsOpen: boolean;
   lastSavedAt: number | null;
   createAndOpenRegion: (name: string, biome: BiomeId, seed?: number) => RegionState;
+  createLinkedCity: (
+    name: string,
+    biome: BiomeId,
+    parentRegionId: string,
+    side: 'N' | 'E' | 'S' | 'W',
+  ) => RegionState;
   openRegion: (id: string) => void;
   renameRegion: (id: string, newName: string) => boolean;
   deleteRegion: (id: string) => void;
@@ -176,6 +182,76 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       lastSavedAt: region.updatedAt,
     }));
     return region;
+  },
+
+  createLinkedCity: (name, biome, parentRegionId, side) => {
+    const opposite: Record<'N' | 'E' | 'S' | 'W', 'N' | 'E' | 'S' | 'W'> = {
+      N: 'S',
+      S: 'N',
+      E: 'W',
+      W: 'E',
+    };
+    const stampBorderRoadStub = (region: RegionState, edge: 'N' | 'E' | 'S' | 'W') => {
+      const size = region.tiles.length;
+      const mid = Math.floor(size / 2);
+      const stubLen = Math.min(4, size);
+      for (let i = 0; i < stubLen; i++) {
+        const x = edge === 'W' ? i : edge === 'E' ? size - 1 - i : mid;
+        const y = edge === 'N' ? i : edge === 'S' ? size - 1 - i : mid;
+        const tile = region.tiles[y]?.[x];
+        if (!tile || tile.structureAnchor || tile.elevation === 0) continue;
+        tile.road = { type: 'asphalt', drainageLevel: 0 };
+      }
+    };
+
+    const newCity = createRegion(name, biome);
+    newCity.stormDamageEnabled = true;
+    const parent = get().regions.find((r) => r.id === parentRegionId);
+    const revSide = opposite[side];
+
+    if (parent) {
+      stampBorderRoadStub(parent, side);
+      stampBorderRoadStub(newCity, revSide);
+      parent.neighborLinks = [
+        ...(parent.neighborLinks ?? []).filter((l) => l.side !== side),
+        { side, targetRegionId: newCity.id, targetRegionName: newCity.name },
+      ];
+      newCity.neighborLinks = [
+        { side: revSide, targetRegionId: parent.id, targetRegionName: parent.name },
+      ];
+      parent.updatedAt = Date.now();
+      saveRegionToStorage(parent);
+    }
+
+    syncRegionDerivedStats(newCity);
+    newCity.updatedAt = Date.now();
+    saveRegionToStorage(newCity);
+
+    set((state) => ({
+      regions: [
+        newCity,
+        ...state.regions.map((r) => (parent && r.id === parent.id ? { ...parent } : r)),
+      ],
+      activeRegionId: newCity.id,
+      activeTool: { kind: 'none' },
+      activeHeatmap: 'none',
+      lastFeedback: {
+        id: Date.now(),
+        text: parent
+          ? `Đã lập thành phố mới "${newCity.name}" và nối đường liên tỉnh với "${parent.name}"!`
+          : `Đã lập thành phố mới "${newCity.name}"!`,
+        tone: 'success',
+      },
+      quickEditMenu: null,
+      movingQuickEdit: null,
+      inspectedTileCoord: null,
+      levelUpEvent: null,
+      simulationSpeed: 1,
+      lastNonZeroSpeed: 1,
+      stormDamageEnabled: true,
+      lastSavedAt: newCity.updatedAt,
+    }));
+    return newCity;
   },
 
   openRegion: (id) => {

@@ -1426,6 +1426,56 @@ export function renderTerrain(
     }
   }
 
+  // Inter-city highway border portal signs on roads touching map edges
+  if (camera.zoom >= 0.45) {
+    const links = region.neighborLinks ?? [];
+    const linkBySide = new Map(links.map((l) => [l.side, l.targetRegionName]));
+    const mid = Math.floor(size / 2);
+    const drawEdgeSign = (side: 'N' | 'E' | 'S' | 'W', tx: number, ty: number) => {
+      const tile = tiles[ty]?.[tx];
+      if (!tile?.road) return;
+      const pos = gridToScreen(tx, ty, tile.elevation === 0 ? -0.18 : tile.elevation, camera);
+      const label = linkBySide.get(side) ? `→ ${linkBySide.get(side)}` : 'QL liên tỉnh';
+      ctx.save();
+      ctx.font = `700 ${Math.max(8, Math.round(10 * Math.min(1.2, camera.zoom)))}px sans-serif`;
+      const textW = ctx.measureText(label).width;
+      const boxW = textW + 10;
+      const boxH = 15;
+      const bx = pos.x - boxW / 2;
+      const by = pos.y - 24 * Math.min(1.2, camera.zoom);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+      ctx.lineTo(pos.x, by + boxH);
+      ctx.stroke();
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, boxW, boxH);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, pos.x, by + boxH / 2 + 0.5);
+      ctx.restore();
+    };
+    for (let i = 0; i < size; i++) {
+      if (tiles[0]?.[i]?.road && (i === mid || linkBySide.has('N') || i % 8 === 0)) {
+        drawEdgeSign('N', i, 0);
+      }
+      if (tiles[size - 1]?.[i]?.road && (i === mid || linkBySide.has('S') || i % 8 === 0)) {
+        drawEdgeSign('S', i, size - 1);
+      }
+      if (tiles[i]?.[0]?.road && (i === mid || linkBySide.has('W') || i % 8 === 0)) {
+        drawEdgeSign('W', 0, i);
+      }
+      if (tiles[i]?.[size - 1]?.road && (i === mid || linkBySide.has('E') || i % 8 === 0)) {
+        drawEdgeSign('E', size - 1, i);
+      }
+    }
+  }
+
   // Placement / Bulldoze / Move preview overlay drawn on top for instant clarity.
   if (preview && preview.tiles.length > 0) {
     const zoom = camera.zoom;

@@ -38,6 +38,7 @@ export const RegionSelector: React.FC = () => {
   const {
     regions,
     createAndOpenRegion,
+    createLinkedCity,
     openRegion,
     renameRegion,
     deleteRegion,
@@ -49,6 +50,10 @@ export const RegionSelector: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [linkTarget, setLinkTarget] = useState<{ id: string; name: string } | null>(null);
+  const [linkCityName, setLinkCityName] = useState('');
+  const [linkBiome, setLinkBiome] = useState<BiomeId>('dong_bang_lon');
+  const [linkSide, setLinkSide] = useState<'N' | 'E' | 'S' | 'W'>('E');
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -360,16 +365,53 @@ export const RegionSelector: React.FC = () => {
                       <p className="mt-0.5 text-[11px] text-sky-100/60">
                         {region.budget.toLocaleString('vi-VN')} VNĐ · T{region.month}/{region.year} · Lưu {savedTime}
                       </p>
+                      {(region.neighborLinks?.length ?? 0) > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {region.neighborLinks!.map((link) => {
+                            const sideLabel =
+                              link.side === 'N'
+                                ? 'Bắc'
+                                : link.side === 'S'
+                                  ? 'Nam'
+                                  : link.side === 'E'
+                                    ? 'Đông'
+                                    : 'Tây';
+                            return (
+                              <span
+                                key={`${link.side}_${link.targetRegionId}`}
+                                className="rounded-md border border-sky-400/35 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-sky-200"
+                              >
+                                ↔ {sideLabel}: {link.targetRegionName}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/10 pt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => openRegion(region.id)}
-                        className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-400"
-                      >
-                        Vào bản đồ
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openRegion(region.id)}
+                          className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-400"
+                        >
+                          Vào bản đồ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLinkTarget({ id: region.id, name: region.name });
+                            setLinkCityName(`TP. mới gần ${region.name}`);
+                            setLinkBiome('dong_bang_lon');
+                            setLinkSide('E');
+                          }}
+                          className="cursor-pointer rounded-lg border border-amber-300/60 bg-amber-400/20 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/35"
+                          title="Lập thành phố mới liền kề và tự nối đường liên tỉnh"
+                        >
+                          + Lập TP mới
+                        </button>
+                      </div>
 
                       <div className="flex items-center gap-1">
                         <button
@@ -434,6 +476,111 @@ export const RegionSelector: React.FC = () => {
           )}
         </section>
       </main>
+
+      {/* Modal: Create Linked Neighboring City */}
+      {linkTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+          onClick={() => setLinkTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-amber-300/30 bg-slate-900 p-5 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-amber-300">Lập thành phố mới</h3>
+                <p className="text-xs text-sky-200/75">
+                  Kết nối đường liên tỉnh trực tiếp với <strong>{linkTarget.name}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinkTarget(null)}
+                className="cursor-pointer rounded-lg bg-white/10 px-2 py-1 text-xs text-white/80 hover:bg-white/20"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3 text-xs">
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold text-sky-100">Tên thành phố mới</span>
+                <input
+                  type="text"
+                  value={linkCityName}
+                  onChange={(e) => setLinkCityName(e.target.value)}
+                  placeholder="VD: TP. Hồ Chí Minh, Biên Hòa, Thủ Đức..."
+                  className="rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-amber-300"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold text-sky-100">Địa hình bản đồ</span>
+                <select
+                  value={linkBiome}
+                  onChange={(e) => setLinkBiome(e.target.value as BiomeId)}
+                  className="rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-amber-300"
+                >
+                  {BIOMES.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} — {b.subtitle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="flex flex-col gap-1">
+                <span className="font-semibold text-sky-100">Hướng nối đường từ {linkTarget.name}</span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      ['N', 'Bắc ↑'],
+                      ['E', 'Đông →'],
+                      ['S', 'Nam ↓'],
+                      ['W', 'Tây ←'],
+                    ] as const
+                  ).map(([side, label]) => (
+                    <button
+                      key={side}
+                      type="button"
+                      onClick={() => setLinkSide(side)}
+                      className={`cursor-pointer rounded-xl border py-2 text-xs font-bold transition ${
+                        linkSide === side
+                          ? 'border-amber-300 bg-amber-400 text-slate-950'
+                          : 'border-white/15 bg-white/5 text-white hover:bg-white/15'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLinkTarget(null)}
+                className="cursor-pointer rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const finalName = linkCityName.trim() || `TP. mới ${regions.length + 1}`;
+                  createLinkedCity(finalName, linkBiome, linkTarget.id, linkSide);
+                  setLinkTarget(null);
+                }}
+                className="cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-300"
+              >
+                Lập & Nối đường
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

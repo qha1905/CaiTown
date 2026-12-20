@@ -245,6 +245,14 @@ export type DayNightPhase = 'dawn' | 'day' | 'dusk' | 'night';
 
 export type CityTier = 1 | 2 | 3 | 4 | 5;
 
+export type BorderSide = 'N' | 'E' | 'S' | 'W';
+
+export interface CityLink {
+  side: BorderSide;
+  targetRegionId: string;
+  targetRegionName: string;
+}
+
 export interface RegionState {
   id: string;
   name: string;
@@ -266,6 +274,8 @@ export interface RegionState {
   weather?: WeatherState;
   /** Whether tropical storms can cause minor damage in this region (defaults to true). */
   stormDamageEnabled?: boolean;
+  /** Inter-city highway links connecting map borders to neighboring cities. */
+  neighborLinks?: CityLink[];
   tiles: Tile[][];
   /** Structures keyed by anchor key `"${originX},${originY}"`. */
   structures: Record<string, StructureData>;
