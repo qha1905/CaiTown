@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdvisorBar } from './components/AdvisorBar';
 import { BuildMenu } from './components/BuildMenu';
+import { CityOverviewModal, type OverviewTabId } from './components/CityOverviewModal';
 import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas';
 import { GameHud } from './components/GameHud';
 import { HeatmapBar } from './components/HeatmapBar';
@@ -95,6 +96,7 @@ export const App: React.FC = () => {
   const [zoom, setZoom] = useState<number>(GAME_CONFIG.defaultZoom);
   const [hoveredTile, setHoveredTile] = useState<Tile | null>(null);
   const [showProgressionModal, setShowProgressionModal] = useState(false);
+  const [overviewTab, setOverviewTab] = useState<OverviewTabId | null>(null);
   const [tutorialActive, setTutorialActive] = useState(false);
   const [buildMenuOpen, setBuildMenuOpen] = useState(true);
   const [buildMenuCategory, setBuildMenuCategory] = useState<BuildCategoryId | null>(null);
@@ -293,6 +295,7 @@ export const App: React.FC = () => {
         onOpenProgression={() => setShowProgressionModal(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenGuide={handleOpenTutorial}
+        onOpenOverview={(tab) => setOverviewTab(tab)}
         onRepairAll={repairAllDamaged}
       />
       <HeatmapBar
@@ -330,6 +333,14 @@ export const App: React.FC = () => {
         <InteractiveTutorial
           status={tutorialStatus}
           onDismiss={handleDismissTutorial}
+        />
+      )}
+
+      {overviewTab && (
+        <CityOverviewModal
+          region={activeRegion}
+          initialTab={overviewTab}
+          onClose={() => setOverviewTab(null)}
         />
       )}
 

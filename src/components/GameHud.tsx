@@ -9,6 +9,7 @@ import {
   getWeatherLabel,
 } from '../engine/weather';
 import { Minimap, type CameraViewportSnapshot } from './Minimap';
+import type { OverviewTabId } from './CityOverviewModal';
 import type {
   DayNightMode,
   Elevation,
@@ -35,6 +36,7 @@ interface GameHudProps {
   onOpenProgression: () => void;
   onOpenSettings: () => void;
   onOpenGuide: () => void;
+  onOpenOverview: (tab: OverviewTabId) => void;
   onRepairAll: () => void;
 }
 
@@ -82,6 +84,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onOpenProgression,
   onOpenSettings,
   onOpenGuide,
+  onOpenOverview,
   onRepairAll,
 }) => {
   const biome = getBiomeDefinition(region.biome);
@@ -112,9 +115,14 @@ export const GameHud: React.FC<GameHudProps> = ({
     <div className="pointer-events-none fixed inset-0 flex flex-col justify-between p-4">
       {/* Top Bar */}
       <div className="flex items-start justify-between gap-4">
-        {/* Top-Left: City Name, Population, Happiness & RCI Bars */}
-        <div className="pointer-events-auto flex items-center gap-3.5 rounded-2xl border border-white/20 bg-slate-900/80 px-4 py-2 text-white shadow-xl backdrop-blur-md">
-          <div className="flex flex-col">
+        {/* Top-Left: City Name, Population, Happiness & RCI Bars (clickable to open Overview / Demand) */}
+        <div className="pointer-events-auto flex items-center gap-3.5 rounded-2xl border border-white/20 bg-slate-900/80 px-3 py-2 text-white shadow-xl backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => onOpenOverview('overview')}
+            className="flex cursor-pointer flex-col rounded-xl px-1.5 py-0.5 text-left transition hover:bg-white/10"
+            title="Bấm để xem Tổng quan thành phố"
+          >
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold tracking-tight">{region.name}</span>
               <span className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-medium text-sky-200">
@@ -130,16 +138,21 @@ export const GameHud: React.FC<GameHudProps> = ({
                 😊 {region.happiness}%
               </span>
             </div>
-          </div>
+          </button>
 
           <div className="h-9 w-px bg-white/15" />
 
           {/* RCI Demand Bars */}
-          <div className="flex items-end gap-1.5" title="Nhu cầu phát triển RCI (Dân cư · Thương mại · Sản xuất)">
+          <button
+            type="button"
+            onClick={() => onOpenOverview('demand')}
+            className="flex cursor-pointer items-end gap-1.5 rounded-xl px-1.5 py-1 transition hover:bg-white/10"
+            title="Bấm để xem biểu đồ Nhu cầu RCI (Dân cư · Thương mại · Sản xuất)"
+          >
             <RciBar label="R" value={region.rci?.residential ?? 0} color="#4ade80" />
             <RciBar label="C" value={region.rci?.commercial ?? 0} color="#60a5fa" />
             <RciBar label="I" value={region.rci?.industrial ?? 0} color="#fbbf24" />
-          </div>
+          </button>
         </div>
 
         {/* Top-Right: Weather & Forecast Widget, Tier Ring, Zoom & Settings */}
